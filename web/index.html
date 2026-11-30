@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FaceFusion</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand">FaceFusion</div>
+  <button id="readiness" class="readiness" aria-expanded="false" aria-controls="readiness-detail">
+    <span class="readiness-label" id="readiness-label">Connecting…</span>
+    <span class="meter"><span class="meter-fill" id="meter-fill"></span></span>
+    <span class="readiness-pct" id="readiness-pct"></span>
+  </button>
+  <div id="readiness-detail" class="readiness-detail" hidden></div>
+</header>
+
+<main>
+  <aside id="controls" aria-label="Settings"></aside>
+
+  <section class="workspace">
+    <div class="inputs">
+      <div class="drop" id="drop-source" tabindex="0" role="button" aria-label="Choose source face images">
+        <input type="file" id="file-source" accept="image/*,audio/*" multiple hidden>
+        <div class="drop-title">Source</div>
+        <div class="thumbs" id="thumbs-source"></div>
+        <div class="drop-hint">Drop or click to add face image(s) or an audio track</div>
+      </div>
+      <div class="drop" id="drop-target" tabindex="0" role="button" aria-label="Choose target image">
+        <input type="file" id="file-target" accept="image/*,video/*" hidden>
+        <div class="drop-title">Target</div>
+        <div class="thumbs" id="thumbs-target"></div>
+        <div class="drop-hint">Drop or click to choose an image or video</div>
+      </div>
+    </div>
+
+    <div class="stage" id="stage">
+      <div class="stage-empty" id="stage-empty">Choose a target to preview it here</div>
+      <img id="stage-img" alt="" hidden>
+      <video id="stage-video" controls muted playsinline hidden></video>
+      <div class="cam" id="stage-cam" hidden>
+        <video id="cam-video" autoplay muted playsinline></video>
+        <canvas id="cam-out" hidden></canvas>
+      </div>
+      <div class="stage-tabs" id="stage-tabs" hidden>
+        <button data-view="target" class="on">Target</button>
+        <button data-view="preview" hidden>Preview</button>
+        <button data-view="output" hidden>Output</button>
+        <button data-view="webcam" hidden>Webcam</button>
+      </div>
+      <div class="stage-badge" id="stage-badge" role="status" hidden></div>
+      <label class="live" title="Render a quick preview whenever something changes"><input type="checkbox" id="live" checked> Live preview</label>
+    </div>
+
+    <div class="framebar" id="framebar" hidden>
+      <input type="range" id="frame-slider" min="0" max="0" value="0" aria-label="Frame">
+      <div class="framebar-row">
+        <span id="frame-label"></span>
+        <button id="trim-start" title="Start the output at this frame">Trim start</button>
+        <button id="trim-end" title="End the output at this frame">Trim end</button>
+        <button id="ref-frame" title="Pick faces to swap from this frame">Reference frame</button>
+        <button id="trim-clear">Clear</button>
+        <span id="trim-label"></span>
+      </div>
+    </div>
+
+    <div class="runbar">
+      <button id="run" class="primary" disabled>Queue run</button>
+      <span class="runhint" id="runhint">Pick a source and a target</span>
+    </div>
+
+    <div class="queue" id="queue" aria-live="polite"></div>
+
+    <details class="panel" id="webcam-panel">
+      <summary>Webcam <span class="count" id="cam-count"></span></summary>
+      <div class="panel-body">
+        <p class="note">Swaps your camera live with the processors and source you have selected. Your own camera stays on screen instantly; processed frames take over as soon as the models are ready. Changing settings never interrupts the stream.</p>
+        <div class="row">
+          <label class="inline">Camera <select id="cam-device" aria-label="Camera"></select></label>
+          <label class="inline">Resolution <select id="cam-resolution" aria-label="Resolution"></select></label>
+        </div>
+        <div class="row">
+          <label class="inline">Output <select id="cam-mode" aria-label="Webcam output"></select></label>
+          <label class="inline">Fps <b id="cam-fps-label">30</b> <input type="range" id="cam-fps" min="1" max="30" step="1" value="30"></label>
+          <button class="primary" id="cam-start">Start</button>
+          <button id="cam-stop" hidden>Stop</button>
+        </div>
+        <div class="status-line" id="cam-status" role="status"></div>
+      </div>
+    </details>
+
+    <details class="panel" id="jobs-panel">
+      <summary>Jobs <span class="count" id="jobs-count"></span></summary>
+      <div class="panel-body">
+        <p class="note">A job is a saved list of steps. Add the current setup as a step, submit the draft, then run it — jobs survive restarts.</p>
+        <div class="row">
+          <input type="text" id="job-new-name" placeholder="New job name (optional)" aria-label="New job name">
+          <button id="job-new">New draft</button>
+          <select id="job-select" aria-label="Job"></select>
+        </div>
+        <div class="row" id="job-actions"></div>
+        <div class="row">
+          <input type="text" id="step-output" placeholder="Save result to… (optional file or folder)" aria-label="Step output path">
+          <button id="step-add" title="Adds your current sources, target and settings as a step of the selected draft">Add current setup as step</button>
+        </div>
+        <div class="status-line" id="job-message" role="status"></div>
+        <ol class="steps" id="job-steps"></ol>
+        <div class="row">
+          <button id="jobs-submit-all">Submit all drafts</button>
+          <button id="jobs-run-all">Run all queued</button>
+        </div>
+      </div>
+    </details>
+
+    <details class="panel" id="bench-panel">
+      <summary>Benchmark</summary>
+      <div class="panel-body">
+        <p class="note">Runs the processors and options you have selected over the standard example clips and reports speed. The clips download on first use.</p>
+        <div class="chips" id="bench-res" role="group" aria-label="Resolutions"></div>
+        <div class="row">
+          <label class="inline">Cycles <b id="bench-cycles-label">3</b> <input type="range" id="bench-cycles" min="1" max="10" step="1" value="3"></label>
+          <label class="inline">Mode <select id="bench-mode"><option value="warm">warm</option><option value="cold">cold</option></select></label>
+          <button class="primary" id="bench-start">Start</button>
+          <button id="bench-cancel" hidden>Cancel</button>
+        </div>
+        <div class="status-line" id="bench-status" role="status"></div>
+        <table class="bench" id="bench-table" hidden>
+          <thead><tr><th>Resolution</th><th>Frames</th><th>Cycles</th><th>Average</th><th>Fastest</th><th>Slowest</th><th>Speed</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+</main>
+<!--runtime-->
+<script src="models.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

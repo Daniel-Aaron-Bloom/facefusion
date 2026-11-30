@@ -1,0 +1,5605 @@
+{
+ "age_modifier": {
+  "fran": {
+   "__metadata__": {
+    "vendor": "ry-lu",
+    "license": "mit",
+    "year": 2024
+   },
+   "hashes": {
+    "age_modifier": {
+     "url": {
+      "base": "models-3.6.0",
+      "file": "fran.hash"
+     },
+     "path": "fran.hash"
+    }
+   },
+   "sources": {
+    "age_modifier": {
+     "url": {
+      "base": "models-3.6.0",
+      "file": "fran.onnx"
+     },
+     "path": "fran.onnx"
+    }
+   },
+   "templates": {
+    "target": "ffhq_512"
+   },
+   "sizes": {
+    "target": [
+     1024,
+     1024
+    ]
+   },
+   "mean": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "standard_deviation": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "styleganex_age": {
+   "__metadata__": {
+    "vendor": "williamyang1991",
+    "license": "S-Lab-1.0",
+    "year": 2023
+   },
+   "hashes": {
+    "age_modifier": {
+     "url": {
+      "base": "models-3.1.0",
+      "file": "styleganex_age.hash"
+     },
+     "path": "styleganex_age.hash"
+    }
+   },
+   "sources": {
+    "age_modifier": {
+     "url": {
+      "base": "models-3.1.0",
+      "file": "styleganex_age.onnx"
+     },
+     "path": "styleganex_age.onnx"
+    }
+   },
+   "templates": {
+    "target": "ffhq_512",
+    "target_with_background": "styleganex_384"
+   },
+   "sizes": {
+    "target": [
+     256,
+     256
+    ],
+    "target_with_background": [
+     384,
+     384
+    ]
+   },
+   "mean": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "standard_deviation": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  }
+ },
+ "background_remover": {
+  "ben_2": {
+   "__metadata__": {
+    "vendor": "PramaLLC",
+    "license": "MIT",
+    "year": 2025
+   },
+   "hashes": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "ben_2.hash"
+     },
+     "path": "ben_2.hash"
+    }
+   },
+   "sources": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "ben_2.onnx"
+     },
+     "path": "ben_2.onnx"
+    }
+   },
+   "type": "ben",
+   "size": [
+    1024,
+    1024
+   ],
+   "mean": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "standard_deviation": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "birefnet_general": {
+   "__metadata__": {
+    "vendor": "ZhengPeng7",
+    "license": "MIT",
+    "year": 2024
+   },
+   "hashes": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "birefnet_general.hash"
+     },
+     "path": "birefnet_general.hash"
+    }
+   },
+   "sources": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "birefnet_general.onnx"
+     },
+     "path": "birefnet_general.onnx"
+    }
+   },
+   "type": "birefnet",
+   "size": [
+    1024,
+    1024
+   ],
+   "mean": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "standard_deviation": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "birefnet_portrait": {
+   "__metadata__": {
+    "vendor": "ZhengPeng7",
+    "license": "MIT",
+    "year": 2024
+   },
+   "hashes": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "birefnet_portrait.hash"
+     },
+     "path": "birefnet_portrait.hash"
+    }
+   },
+   "sources": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "birefnet_portrait.onnx"
+     },
+     "path": "birefnet_portrait.onnx"
+    }
+   },
+   "type": "birefnet",
+   "size": [
+    1024,
+    1024
+   ],
+   "mean": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "standard_deviation": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "corridor_key_1024": {
+   "__metadata__": {
+    "vendor": "nikopueringer",
+    "license": "Non-Commercial",
+    "year": 2026
+   },
+   "hashes": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.6.0",
+      "file": "corridor_key_1024.hash"
+     },
+     "path": "corridor_key_1024.hash"
+    }
+   },
+   "sources": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.6.0",
+      "file": "corridor_key_1024.onnx"
+     },
+     "path": "corridor_key_1024.onnx"
+    }
+   },
+   "type": "corridor_key",
+   "size": [
+    1024,
+    1024
+   ],
+   "mean": [
+    0.485,
+    0.456,
+    0.406
+   ],
+   "standard_deviation": [
+    0.229,
+    0.224,
+    0.225
+   ]
+  },
+  "corridor_key_2048": {
+   "__metadata__": {
+    "vendor": "nikopueringer",
+    "license": "Non-Commercial",
+    "year": 2026
+   },
+   "hashes": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.6.0",
+      "file": "corridor_key_2048.hash"
+     },
+     "path": "corridor_key_2048.hash"
+    }
+   },
+   "sources": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.6.0",
+      "file": "corridor_key_2048.onnx"
+     },
+     "path": "corridor_key_2048.onnx"
+    }
+   },
+   "type": "corridor_key",
+   "size": [
+    2048,
+    2048
+   ],
+   "mean": [
+    0.485,
+    0.456,
+    0.406
+   ],
+   "standard_deviation": [
+    0.229,
+    0.224,
+    0.225
+   ]
+  },
+  "isnet_general": {
+   "__metadata__": {
+    "vendor": "xuebinqin",
+    "license": "Apache-2.0",
+    "year": 2022
+   },
+   "hashes": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "isnet_general.hash"
+     },
+     "path": "isnet_general.hash"
+    }
+   },
+   "sources": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "isnet_general.onnx"
+     },
+     "path": "isnet_general.onnx"
+    }
+   },
+   "type": "isnet",
+   "size": [
+    1024,
+    1024
+   ],
+   "mean": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "standard_deviation": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "modnet": {
+   "__metadata__": {
+    "vendor": "ZHKKKe",
+    "license": "Apache-2.0",
+    "year": 2020
+   },
+   "hashes": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "modnet.hash"
+     },
+     "path": "modnet.hash"
+    }
+   },
+   "sources": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "modnet.onnx"
+     },
+     "path": "modnet.onnx"
+    }
+   },
+   "type": "modnet",
+   "size": [
+    512,
+    512
+   ],
+   "mean": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "standard_deviation": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "ormbg": {
+   "__metadata__": {
+    "vendor": "schirrmacher",
+    "license": "Apache-2.0",
+    "year": 2024
+   },
+   "hashes": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "ormbg.hash"
+     },
+     "path": "ormbg.hash"
+    }
+   },
+   "sources": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "ormbg.onnx"
+     },
+     "path": "ormbg.onnx"
+    }
+   },
+   "type": "ormbg",
+   "size": [
+    1024,
+    1024
+   ],
+   "mean": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "standard_deviation": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "rmbg_1.4": {
+   "__metadata__": {
+    "vendor": "Bria",
+    "license": "Non-Commercial",
+    "year": 2023
+   },
+   "hashes": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "rmbg_1.4.hash"
+     },
+     "path": "rmbg_1.4.hash"
+    }
+   },
+   "sources": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "rmbg_1.4.onnx"
+     },
+     "path": "rmbg_1.4.onnx"
+    }
+   },
+   "type": "rmbg",
+   "size": [
+    1024,
+    1024
+   ],
+   "mean": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "standard_deviation": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "rmbg_2.0": {
+   "__metadata__": {
+    "vendor": "Bria",
+    "license": "Non-Commercial",
+    "year": 2024
+   },
+   "hashes": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "rmbg_2.0.hash"
+     },
+     "path": "rmbg_2.0.hash"
+    }
+   },
+   "sources": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "rmbg_2.0.onnx"
+     },
+     "path": "rmbg_2.0.onnx"
+    }
+   },
+   "type": "rmbg",
+   "size": [
+    1024,
+    1024
+   ],
+   "mean": [
+    0.485,
+    0.456,
+    0.406
+   ],
+   "standard_deviation": [
+    0.229,
+    0.224,
+    0.225
+   ]
+  },
+  "silueta": {
+   "__metadata__": {
+    "vendor": "Kikedao",
+    "license": "Apache-2.0",
+    "year": 2022
+   },
+   "hashes": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "silueta.hash"
+     },
+     "path": "silueta.hash"
+    }
+   },
+   "sources": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "silueta.onnx"
+     },
+     "path": "silueta.onnx"
+    }
+   },
+   "type": "silueta",
+   "size": [
+    320,
+    320
+   ],
+   "mean": [
+    0.485,
+    0.456,
+    0.406
+   ],
+   "standard_deviation": [
+    0.229,
+    0.224,
+    0.225
+   ]
+  },
+  "u2net_cloth": {
+   "__metadata__": {
+    "vendor": "levindabhi",
+    "license": "MIT",
+    "year": 2021
+   },
+   "hashes": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "u2net_cloth.hash"
+     },
+     "path": "u2net_cloth.hash"
+    }
+   },
+   "sources": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "u2net_cloth.onnx"
+     },
+     "path": "u2net_cloth.onnx"
+    }
+   },
+   "type": "u2net_cloth",
+   "size": [
+    768,
+    768
+   ],
+   "mean": [
+    0.485,
+    0.456,
+    0.406
+   ],
+   "standard_deviation": [
+    0.229,
+    0.224,
+    0.225
+   ]
+  },
+  "u2net_general": {
+   "__metadata__": {
+    "vendor": "xuebinqin",
+    "license": "Apache-2.0",
+    "year": 2020
+   },
+   "hashes": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "u2net_general.hash"
+     },
+     "path": "u2net_general.hash"
+    }
+   },
+   "sources": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "u2net_general.onnx"
+     },
+     "path": "u2net_general.onnx"
+    }
+   },
+   "type": "u2net",
+   "size": [
+    320,
+    320
+   ],
+   "mean": [
+    0.485,
+    0.456,
+    0.406
+   ],
+   "standard_deviation": [
+    0.229,
+    0.224,
+    0.225
+   ]
+  },
+  "u2net_human": {
+   "__metadata__": {
+    "vendor": "xuebinqin",
+    "license": "Apache-2.0",
+    "year": 2021
+   },
+   "hashes": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "u2net_human.hash"
+     },
+     "path": "u2net_human.hash"
+    }
+   },
+   "sources": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "u2net_human.onnx"
+     },
+     "path": "u2net_human.onnx"
+    }
+   },
+   "type": "u2net",
+   "size": [
+    320,
+    320
+   ],
+   "mean": [
+    0.485,
+    0.456,
+    0.406
+   ],
+   "standard_deviation": [
+    0.229,
+    0.224,
+    0.225
+   ]
+  },
+  "u2netp": {
+   "__metadata__": {
+    "vendor": "xuebinqin",
+    "license": "Apache-2.0",
+    "year": 2021
+   },
+   "hashes": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "u2netp.hash"
+     },
+     "path": "u2netp.hash"
+    }
+   },
+   "sources": {
+    "background_remover": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "u2netp.onnx"
+     },
+     "path": "u2netp.onnx"
+    }
+   },
+   "type": "u2netp",
+   "size": [
+    320,
+    320
+   ],
+   "mean": [
+    0.485,
+    0.456,
+    0.406
+   ],
+   "standard_deviation": [
+    0.229,
+    0.224,
+    0.225
+   ]
+  }
+ },
+ "deep_swapper": {
+  "druuzil/adam_levine_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/adam_levine_320.hash",
+     "path": "adam_levine_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/adam_levine_320.dfm",
+     "path": "adam_levine_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/adrianne_palicki_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/adrianne_palicki_384.hash",
+     "path": "adrianne_palicki_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/adrianne_palicki_384.dfm",
+     "path": "adrianne_palicki_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/agnetha_falskog_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/agnetha_falskog_224.hash",
+     "path": "agnetha_falskog_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/agnetha_falskog_224.dfm",
+     "path": "agnetha_falskog_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/alan_ritchson_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/alan_ritchson_320.hash",
+     "path": "alan_ritchson_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/alan_ritchson_320.dfm",
+     "path": "alan_ritchson_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/alicia_vikander_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/alicia_vikander_320.hash",
+     "path": "alicia_vikander_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/alicia_vikander_320.dfm",
+     "path": "alicia_vikander_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/amber_midthunder_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/amber_midthunder_320.hash",
+     "path": "amber_midthunder_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/amber_midthunder_320.dfm",
+     "path": "amber_midthunder_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/andras_arato_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/andras_arato_384.hash",
+     "path": "andras_arato_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/andras_arato_384.dfm",
+     "path": "andras_arato_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/andrew_tate_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/andrew_tate_320.hash",
+     "path": "andrew_tate_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/andrew_tate_320.dfm",
+     "path": "andrew_tate_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/angelina_jolie_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/angelina_jolie_384.hash",
+     "path": "angelina_jolie_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/angelina_jolie_384.dfm",
+     "path": "angelina_jolie_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/anne_hathaway_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/anne_hathaway_320.hash",
+     "path": "anne_hathaway_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/anne_hathaway_320.dfm",
+     "path": "anne_hathaway_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/anya_chalotra_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/anya_chalotra_320.hash",
+     "path": "anya_chalotra_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/anya_chalotra_320.dfm",
+     "path": "anya_chalotra_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/arnold_schwarzenegger_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/arnold_schwarzenegger_320.hash",
+     "path": "arnold_schwarzenegger_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/arnold_schwarzenegger_320.dfm",
+     "path": "arnold_schwarzenegger_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/benjamin_affleck_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/benjamin_affleck_320.hash",
+     "path": "benjamin_affleck_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/benjamin_affleck_320.dfm",
+     "path": "benjamin_affleck_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/benjamin_stiller_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/benjamin_stiller_384.hash",
+     "path": "benjamin_stiller_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/benjamin_stiller_384.dfm",
+     "path": "benjamin_stiller_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/bradley_pitt_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/bradley_pitt_224.hash",
+     "path": "bradley_pitt_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/bradley_pitt_224.dfm",
+     "path": "bradley_pitt_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/brie_larson_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/brie_larson_384.hash",
+     "path": "brie_larson_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/brie_larson_384.dfm",
+     "path": "brie_larson_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/bruce_campbell_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/bruce_campbell_384.hash",
+     "path": "bruce_campbell_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/bruce_campbell_384.dfm",
+     "path": "bruce_campbell_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/bryan_cranston_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/bryan_cranston_320.hash",
+     "path": "bryan_cranston_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/bryan_cranston_320.dfm",
+     "path": "bryan_cranston_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/catherine_blanchett_352": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/catherine_blanchett_352.hash",
+     "path": "catherine_blanchett_352.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/catherine_blanchett_352.dfm",
+     "path": "catherine_blanchett_352.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/christian_bale_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/christian_bale_320.hash",
+     "path": "christian_bale_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/christian_bale_320.dfm",
+     "path": "christian_bale_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/christopher_hemsworth_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/christopher_hemsworth_320.hash",
+     "path": "christopher_hemsworth_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/christopher_hemsworth_320.dfm",
+     "path": "christopher_hemsworth_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/christoph_waltz_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/christoph_waltz_384.hash",
+     "path": "christoph_waltz_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/christoph_waltz_384.dfm",
+     "path": "christoph_waltz_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/cillian_murphy_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/cillian_murphy_320.hash",
+     "path": "cillian_murphy_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/cillian_murphy_320.dfm",
+     "path": "cillian_murphy_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/cobie_smulders_256": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/cobie_smulders_256.hash",
+     "path": "cobie_smulders_256.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/cobie_smulders_256.dfm",
+     "path": "cobie_smulders_256.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/dwayne_johnson_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/dwayne_johnson_384.hash",
+     "path": "dwayne_johnson_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/dwayne_johnson_384.dfm",
+     "path": "dwayne_johnson_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/edward_norton_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/edward_norton_320.hash",
+     "path": "edward_norton_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/edward_norton_320.dfm",
+     "path": "edward_norton_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/elisabeth_shue_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/elisabeth_shue_320.hash",
+     "path": "elisabeth_shue_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/elisabeth_shue_320.dfm",
+     "path": "elisabeth_shue_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/elizabeth_olsen_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/elizabeth_olsen_384.hash",
+     "path": "elizabeth_olsen_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/elizabeth_olsen_384.dfm",
+     "path": "elizabeth_olsen_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/elon_musk_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/elon_musk_320.hash",
+     "path": "elon_musk_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/elon_musk_320.dfm",
+     "path": "elon_musk_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/emily_blunt_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/emily_blunt_320.hash",
+     "path": "emily_blunt_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/emily_blunt_320.dfm",
+     "path": "emily_blunt_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/emma_stone_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/emma_stone_384.hash",
+     "path": "emma_stone_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/emma_stone_384.dfm",
+     "path": "emma_stone_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/emma_watson_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/emma_watson_320.hash",
+     "path": "emma_watson_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/emma_watson_320.dfm",
+     "path": "emma_watson_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/erin_moriarty_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/erin_moriarty_384.hash",
+     "path": "erin_moriarty_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/erin_moriarty_384.dfm",
+     "path": "erin_moriarty_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/eva_green_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/eva_green_320.hash",
+     "path": "eva_green_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/eva_green_320.dfm",
+     "path": "eva_green_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/ewan_mcgregor_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/ewan_mcgregor_320.hash",
+     "path": "ewan_mcgregor_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/ewan_mcgregor_320.dfm",
+     "path": "ewan_mcgregor_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/florence_pugh_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/florence_pugh_320.hash",
+     "path": "florence_pugh_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/florence_pugh_320.dfm",
+     "path": "florence_pugh_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/freya_allan_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/freya_allan_320.hash",
+     "path": "freya_allan_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/freya_allan_320.dfm",
+     "path": "freya_allan_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/gary_cole_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/gary_cole_224.hash",
+     "path": "gary_cole_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/gary_cole_224.dfm",
+     "path": "gary_cole_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/gigi_hadid_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/gigi_hadid_224.hash",
+     "path": "gigi_hadid_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/gigi_hadid_224.dfm",
+     "path": "gigi_hadid_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/harrison_ford_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/harrison_ford_384.hash",
+     "path": "harrison_ford_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/harrison_ford_384.dfm",
+     "path": "harrison_ford_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/hayden_christensen_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/hayden_christensen_320.hash",
+     "path": "hayden_christensen_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/hayden_christensen_320.dfm",
+     "path": "hayden_christensen_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/heath_ledger_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/heath_ledger_320.hash",
+     "path": "heath_ledger_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/heath_ledger_320.dfm",
+     "path": "heath_ledger_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/henry_cavill_448": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/henry_cavill_448.hash",
+     "path": "henry_cavill_448.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/henry_cavill_448.dfm",
+     "path": "henry_cavill_448.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/hugh_jackman_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/hugh_jackman_384.hash",
+     "path": "hugh_jackman_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/hugh_jackman_384.dfm",
+     "path": "hugh_jackman_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/idris_elba_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/idris_elba_320.hash",
+     "path": "idris_elba_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/idris_elba_320.dfm",
+     "path": "idris_elba_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/jack_nicholson_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/jack_nicholson_320.hash",
+     "path": "jack_nicholson_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/jack_nicholson_320.dfm",
+     "path": "jack_nicholson_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/james_carrey_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/james_carrey_384.hash",
+     "path": "james_carrey_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/james_carrey_384.dfm",
+     "path": "james_carrey_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/james_mcavoy_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/james_mcavoy_320.hash",
+     "path": "james_mcavoy_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/james_mcavoy_320.dfm",
+     "path": "james_mcavoy_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/james_varney_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/james_varney_320.hash",
+     "path": "james_varney_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/james_varney_320.dfm",
+     "path": "james_varney_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/jason_momoa_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/jason_momoa_320.hash",
+     "path": "jason_momoa_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/jason_momoa_320.dfm",
+     "path": "jason_momoa_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/jason_statham_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/jason_statham_320.hash",
+     "path": "jason_statham_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/jason_statham_320.dfm",
+     "path": "jason_statham_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/jennifer_connelly_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/jennifer_connelly_384.hash",
+     "path": "jennifer_connelly_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/jennifer_connelly_384.dfm",
+     "path": "jennifer_connelly_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/jimmy_donaldson_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/jimmy_donaldson_320.hash",
+     "path": "jimmy_donaldson_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/jimmy_donaldson_320.dfm",
+     "path": "jimmy_donaldson_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/jordan_peterson_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/jordan_peterson_384.hash",
+     "path": "jordan_peterson_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/jordan_peterson_384.dfm",
+     "path": "jordan_peterson_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/karl_urban_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/karl_urban_224.hash",
+     "path": "karl_urban_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/karl_urban_224.dfm",
+     "path": "karl_urban_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/kate_beckinsale_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/kate_beckinsale_384.hash",
+     "path": "kate_beckinsale_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/kate_beckinsale_384.dfm",
+     "path": "kate_beckinsale_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/laurence_fishburne_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/laurence_fishburne_384.hash",
+     "path": "laurence_fishburne_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/laurence_fishburne_384.dfm",
+     "path": "laurence_fishburne_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/lili_reinhart_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/lili_reinhart_320.hash",
+     "path": "lili_reinhart_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/lili_reinhart_320.dfm",
+     "path": "lili_reinhart_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/luke_evans_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/luke_evans_384.hash",
+     "path": "luke_evans_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/luke_evans_384.dfm",
+     "path": "luke_evans_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/mads_mikkelsen_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/mads_mikkelsen_384.hash",
+     "path": "mads_mikkelsen_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/mads_mikkelsen_384.dfm",
+     "path": "mads_mikkelsen_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/mary_winstead_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/mary_winstead_320.hash",
+     "path": "mary_winstead_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/mary_winstead_320.dfm",
+     "path": "mary_winstead_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/margaret_qualley_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/margaret_qualley_384.hash",
+     "path": "margaret_qualley_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/margaret_qualley_384.dfm",
+     "path": "margaret_qualley_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/melina_juergens_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/melina_juergens_320.hash",
+     "path": "melina_juergens_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/melina_juergens_320.dfm",
+     "path": "melina_juergens_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/michael_fassbender_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/michael_fassbender_320.hash",
+     "path": "michael_fassbender_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/michael_fassbender_320.dfm",
+     "path": "michael_fassbender_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/michael_fox_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/michael_fox_320.hash",
+     "path": "michael_fox_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/michael_fox_320.dfm",
+     "path": "michael_fox_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/millie_bobby_brown_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/millie_bobby_brown_320.hash",
+     "path": "millie_bobby_brown_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/millie_bobby_brown_320.dfm",
+     "path": "millie_bobby_brown_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/morgan_freeman_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/morgan_freeman_320.hash",
+     "path": "morgan_freeman_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/morgan_freeman_320.dfm",
+     "path": "morgan_freeman_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/patrick_stewart_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/patrick_stewart_224.hash",
+     "path": "patrick_stewart_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/patrick_stewart_224.dfm",
+     "path": "patrick_stewart_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/rachel_weisz_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/rachel_weisz_384.hash",
+     "path": "rachel_weisz_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/rachel_weisz_384.dfm",
+     "path": "rachel_weisz_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/rebecca_ferguson_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/rebecca_ferguson_320.hash",
+     "path": "rebecca_ferguson_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/rebecca_ferguson_320.dfm",
+     "path": "rebecca_ferguson_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/scarlett_johansson_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/scarlett_johansson_320.hash",
+     "path": "scarlett_johansson_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/scarlett_johansson_320.dfm",
+     "path": "scarlett_johansson_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/shannen_doherty_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/shannen_doherty_384.hash",
+     "path": "shannen_doherty_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/shannen_doherty_384.dfm",
+     "path": "shannen_doherty_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/seth_macfarlane_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/seth_macfarlane_384.hash",
+     "path": "seth_macfarlane_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/seth_macfarlane_384.dfm",
+     "path": "seth_macfarlane_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/thomas_cruise_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/thomas_cruise_320.hash",
+     "path": "thomas_cruise_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/thomas_cruise_320.dfm",
+     "path": "thomas_cruise_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/thomas_hanks_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/thomas_hanks_384.hash",
+     "path": "thomas_hanks_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/thomas_hanks_384.dfm",
+     "path": "thomas_hanks_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/william_murray_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/william_murray_384.hash",
+     "path": "william_murray_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/william_murray_384.dfm",
+     "path": "william_murray_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "druuzil/zoe_saldana_384": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/zoe_saldana_384.hash",
+     "path": "zoe_saldana_384.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-druuzil/resolve/main/zoe_saldana_384.dfm",
+     "path": "zoe_saldana_384.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "edel/emma_roberts_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-edel/resolve/main/emma_roberts_224.hash",
+     "path": "emma_roberts_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-edel/resolve/main/emma_roberts_224.dfm",
+     "path": "emma_roberts_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "edel/ivanka_trump_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-edel/resolve/main/ivanka_trump_224.hash",
+     "path": "ivanka_trump_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-edel/resolve/main/ivanka_trump_224.dfm",
+     "path": "ivanka_trump_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "edel/lize_dzjabrailova_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-edel/resolve/main/lize_dzjabrailova_224.hash",
+     "path": "lize_dzjabrailova_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-edel/resolve/main/lize_dzjabrailova_224.dfm",
+     "path": "lize_dzjabrailova_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "edel/sidney_sweeney_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-edel/resolve/main/sidney_sweeney_224.hash",
+     "path": "sidney_sweeney_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-edel/resolve/main/sidney_sweeney_224.dfm",
+     "path": "sidney_sweeney_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "edel/winona_ryder_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-edel/resolve/main/winona_ryder_224.hash",
+     "path": "winona_ryder_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-edel/resolve/main/winona_ryder_224.dfm",
+     "path": "winona_ryder_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/alexandra_daddario_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/alexandra_daddario_224.hash",
+     "path": "alexandra_daddario_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/alexandra_daddario_224.dfm",
+     "path": "alexandra_daddario_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/alexei_navalny_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/alexei_navalny_224.hash",
+     "path": "alexei_navalny_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/alexei_navalny_224.dfm",
+     "path": "alexei_navalny_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/amber_heard_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/amber_heard_224.hash",
+     "path": "amber_heard_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/amber_heard_224.dfm",
+     "path": "amber_heard_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/dilraba_dilmurat_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/dilraba_dilmurat_224.hash",
+     "path": "dilraba_dilmurat_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/dilraba_dilmurat_224.dfm",
+     "path": "dilraba_dilmurat_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/elon_musk_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/elon_musk_224.hash",
+     "path": "elon_musk_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/elon_musk_224.dfm",
+     "path": "elon_musk_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/emilia_clarke_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/emilia_clarke_224.hash",
+     "path": "emilia_clarke_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/emilia_clarke_224.dfm",
+     "path": "emilia_clarke_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/emma_watson_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/emma_watson_224.hash",
+     "path": "emma_watson_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/emma_watson_224.dfm",
+     "path": "emma_watson_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/erin_moriarty_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/erin_moriarty_224.hash",
+     "path": "erin_moriarty_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/erin_moriarty_224.dfm",
+     "path": "erin_moriarty_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/jackie_chan_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/jackie_chan_224.hash",
+     "path": "jackie_chan_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/jackie_chan_224.dfm",
+     "path": "jackie_chan_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/james_carrey_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/james_carrey_224.hash",
+     "path": "james_carrey_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/james_carrey_224.dfm",
+     "path": "james_carrey_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/jason_statham_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/jason_statham_320.hash",
+     "path": "jason_statham_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/jason_statham_320.dfm",
+     "path": "jason_statham_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/keanu_reeves_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/keanu_reeves_320.hash",
+     "path": "keanu_reeves_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/keanu_reeves_320.dfm",
+     "path": "keanu_reeves_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/margot_robbie_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/margot_robbie_224.hash",
+     "path": "margot_robbie_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/margot_robbie_224.dfm",
+     "path": "margot_robbie_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/natalie_dormer_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/natalie_dormer_224.hash",
+     "path": "natalie_dormer_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/natalie_dormer_224.dfm",
+     "path": "natalie_dormer_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/nicolas_coppola_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/nicolas_coppola_224.hash",
+     "path": "nicolas_coppola_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/nicolas_coppola_224.dfm",
+     "path": "nicolas_coppola_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/robert_downey_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/robert_downey_224.hash",
+     "path": "robert_downey_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/robert_downey_224.dfm",
+     "path": "robert_downey_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/rowan_atkinson_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/rowan_atkinson_224.hash",
+     "path": "rowan_atkinson_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/rowan_atkinson_224.dfm",
+     "path": "rowan_atkinson_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/ryan_reynolds_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/ryan_reynolds_224.hash",
+     "path": "ryan_reynolds_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/ryan_reynolds_224.dfm",
+     "path": "ryan_reynolds_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/scarlett_johansson_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/scarlett_johansson_224.hash",
+     "path": "scarlett_johansson_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/scarlett_johansson_224.dfm",
+     "path": "scarlett_johansson_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/sylvester_stallone_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/sylvester_stallone_224.hash",
+     "path": "sylvester_stallone_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/sylvester_stallone_224.dfm",
+     "path": "sylvester_stallone_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/thomas_cruise_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/thomas_cruise_224.hash",
+     "path": "thomas_cruise_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/thomas_cruise_224.dfm",
+     "path": "thomas_cruise_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/thomas_holland_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/thomas_holland_224.hash",
+     "path": "thomas_holland_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/thomas_holland_224.dfm",
+     "path": "thomas_holland_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/vin_diesel_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/vin_diesel_224.hash",
+     "path": "vin_diesel_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/vin_diesel_224.dfm",
+     "path": "vin_diesel_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "iperov/vladimir_putin_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/vladimir_putin_224.hash",
+     "path": "vladimir_putin_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-iperov/resolve/main/vladimir_putin_224.dfm",
+     "path": "vladimir_putin_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "jen/angelica_trae_288": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-jen/resolve/main/angelica_trae_288.hash",
+     "path": "angelica_trae_288.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-jen/resolve/main/angelica_trae_288.dfm",
+     "path": "angelica_trae_288.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "jen/ella_freya_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-jen/resolve/main/ella_freya_224.hash",
+     "path": "ella_freya_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-jen/resolve/main/ella_freya_224.dfm",
+     "path": "ella_freya_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "jen/emma_myers_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-jen/resolve/main/emma_myers_320.hash",
+     "path": "emma_myers_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-jen/resolve/main/emma_myers_320.dfm",
+     "path": "emma_myers_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "jen/evie_pickerill_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-jen/resolve/main/evie_pickerill_224.hash",
+     "path": "evie_pickerill_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-jen/resolve/main/evie_pickerill_224.dfm",
+     "path": "evie_pickerill_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "jen/kang_hyewon_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-jen/resolve/main/kang_hyewon_320.hash",
+     "path": "kang_hyewon_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-jen/resolve/main/kang_hyewon_320.dfm",
+     "path": "kang_hyewon_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "jen/maddie_mead_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-jen/resolve/main/maddie_mead_224.hash",
+     "path": "maddie_mead_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-jen/resolve/main/maddie_mead_224.dfm",
+     "path": "maddie_mead_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "jen/nicole_turnbull_288": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-jen/resolve/main/nicole_turnbull_288.hash",
+     "path": "nicole_turnbull_288.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-jen/resolve/main/nicole_turnbull_288.dfm",
+     "path": "nicole_turnbull_288.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "mats/alica_schmidt_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/alica_schmidt_320.hash",
+     "path": "alica_schmidt_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/alica_schmidt_320.dfm",
+     "path": "alica_schmidt_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "mats/ashley_alexiss_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/ashley_alexiss_224.hash",
+     "path": "ashley_alexiss_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/ashley_alexiss_224.dfm",
+     "path": "ashley_alexiss_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "mats/billie_eilish_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/billie_eilish_224.hash",
+     "path": "billie_eilish_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/billie_eilish_224.dfm",
+     "path": "billie_eilish_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "mats/brie_larson_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/brie_larson_224.hash",
+     "path": "brie_larson_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/brie_larson_224.dfm",
+     "path": "brie_larson_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "mats/cara_delevingne_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/cara_delevingne_224.hash",
+     "path": "cara_delevingne_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/cara_delevingne_224.dfm",
+     "path": "cara_delevingne_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "mats/carolin_kebekus_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/carolin_kebekus_224.hash",
+     "path": "carolin_kebekus_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/carolin_kebekus_224.dfm",
+     "path": "carolin_kebekus_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "mats/chelsea_clinton_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/chelsea_clinton_224.hash",
+     "path": "chelsea_clinton_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/chelsea_clinton_224.dfm",
+     "path": "chelsea_clinton_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "mats/claire_boucher_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/claire_boucher_224.hash",
+     "path": "claire_boucher_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/claire_boucher_224.dfm",
+     "path": "claire_boucher_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "mats/corinna_kopf_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/corinna_kopf_224.hash",
+     "path": "corinna_kopf_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/corinna_kopf_224.dfm",
+     "path": "corinna_kopf_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "mats/florence_pugh_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/florence_pugh_224.hash",
+     "path": "florence_pugh_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/florence_pugh_224.dfm",
+     "path": "florence_pugh_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "mats/hillary_clinton_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/hillary_clinton_224.hash",
+     "path": "hillary_clinton_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/hillary_clinton_224.dfm",
+     "path": "hillary_clinton_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "mats/jenna_fischer_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/jenna_fischer_224.hash",
+     "path": "jenna_fischer_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/jenna_fischer_224.dfm",
+     "path": "jenna_fischer_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "mats/kim_jisoo_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/kim_jisoo_320.hash",
+     "path": "kim_jisoo_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/kim_jisoo_320.dfm",
+     "path": "kim_jisoo_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "mats/mica_suarez_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/mica_suarez_320.hash",
+     "path": "mica_suarez_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/mica_suarez_320.dfm",
+     "path": "mica_suarez_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "mats/shailene_woodley_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/shailene_woodley_224.hash",
+     "path": "shailene_woodley_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/shailene_woodley_224.dfm",
+     "path": "shailene_woodley_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "mats/shraddha_kapoor_320": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/shraddha_kapoor_320.hash",
+     "path": "shraddha_kapoor_320.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/shraddha_kapoor_320.dfm",
+     "path": "shraddha_kapoor_320.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "mats/yu_jimin_352": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/yu_jimin_352.hash",
+     "path": "yu_jimin_352.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-mats/resolve/main/yu_jimin_352.dfm",
+     "path": "yu_jimin_352.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/alison_brie_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/alison_brie_224.hash",
+     "path": "alison_brie_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/alison_brie_224.dfm",
+     "path": "alison_brie_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/amber_heard_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/amber_heard_224.hash",
+     "path": "amber_heard_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/amber_heard_224.dfm",
+     "path": "amber_heard_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/angelina_jolie_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/angelina_jolie_224.hash",
+     "path": "angelina_jolie_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/angelina_jolie_224.dfm",
+     "path": "angelina_jolie_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/aubrey_plaza_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/aubrey_plaza_224.hash",
+     "path": "aubrey_plaza_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/aubrey_plaza_224.dfm",
+     "path": "aubrey_plaza_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/bridget_regan_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/bridget_regan_224.hash",
+     "path": "bridget_regan_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/bridget_regan_224.dfm",
+     "path": "bridget_regan_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/cobie_smulders_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/cobie_smulders_224.hash",
+     "path": "cobie_smulders_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/cobie_smulders_224.dfm",
+     "path": "cobie_smulders_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/deborah_woll_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/deborah_woll_224.hash",
+     "path": "deborah_woll_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/deborah_woll_224.dfm",
+     "path": "deborah_woll_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/dua_lipa_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/dua_lipa_224.hash",
+     "path": "dua_lipa_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/dua_lipa_224.dfm",
+     "path": "dua_lipa_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/emma_stone_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/emma_stone_224.hash",
+     "path": "emma_stone_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/emma_stone_224.dfm",
+     "path": "emma_stone_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/hailee_steinfeld_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/hailee_steinfeld_224.hash",
+     "path": "hailee_steinfeld_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/hailee_steinfeld_224.dfm",
+     "path": "hailee_steinfeld_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/hilary_duff_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/hilary_duff_224.hash",
+     "path": "hilary_duff_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/hilary_duff_224.dfm",
+     "path": "hilary_duff_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/jessica_alba_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/jessica_alba_224.hash",
+     "path": "jessica_alba_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/jessica_alba_224.dfm",
+     "path": "jessica_alba_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/jessica_biel_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/jessica_biel_224.hash",
+     "path": "jessica_biel_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/jessica_biel_224.dfm",
+     "path": "jessica_biel_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/john_cena_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/john_cena_224.hash",
+     "path": "john_cena_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/john_cena_224.dfm",
+     "path": "john_cena_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/kim_kardashian_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/kim_kardashian_224.hash",
+     "path": "kim_kardashian_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/kim_kardashian_224.dfm",
+     "path": "kim_kardashian_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/kristen_bell_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/kristen_bell_224.hash",
+     "path": "kristen_bell_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/kristen_bell_224.dfm",
+     "path": "kristen_bell_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/lucy_liu_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/lucy_liu_224.hash",
+     "path": "lucy_liu_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/lucy_liu_224.dfm",
+     "path": "lucy_liu_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/margot_robbie_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/margot_robbie_224.hash",
+     "path": "margot_robbie_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/margot_robbie_224.dfm",
+     "path": "margot_robbie_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/megan_fox_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/megan_fox_224.hash",
+     "path": "megan_fox_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/megan_fox_224.dfm",
+     "path": "megan_fox_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/meghan_markle_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/meghan_markle_224.hash",
+     "path": "meghan_markle_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/meghan_markle_224.dfm",
+     "path": "meghan_markle_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/millie_bobby_brown_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/millie_bobby_brown_224.hash",
+     "path": "millie_bobby_brown_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/millie_bobby_brown_224.dfm",
+     "path": "millie_bobby_brown_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/natalie_portman_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/natalie_portman_224.hash",
+     "path": "natalie_portman_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/natalie_portman_224.dfm",
+     "path": "natalie_portman_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/nicki_minaj_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/nicki_minaj_224.hash",
+     "path": "nicki_minaj_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/nicki_minaj_224.dfm",
+     "path": "nicki_minaj_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/olivia_wilde_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/olivia_wilde_224.hash",
+     "path": "olivia_wilde_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/olivia_wilde_224.dfm",
+     "path": "olivia_wilde_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/shay_mitchell_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/shay_mitchell_224.hash",
+     "path": "shay_mitchell_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/shay_mitchell_224.dfm",
+     "path": "shay_mitchell_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/sophie_turner_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/sophie_turner_224.hash",
+     "path": "sophie_turner_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/sophie_turner_224.dfm",
+     "path": "sophie_turner_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  },
+  "rumateus/taylor_swift_224": {
+   "hashes": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/taylor_swift_224.hash",
+     "path": "taylor_swift_224.hash"
+    }
+   },
+   "sources": {
+    "deep_swapper": {
+     "url": "https://huggingface.co/facefusion/deepfacelive-models-rumateus/resolve/main/taylor_swift_224.dfm",
+     "path": "taylor_swift_224.dfm"
+    }
+   },
+   "template": "dfl_whole_face"
+  }
+ },
+ "expression_restorer": {
+  "live_portrait": {
+   "__metadata__": {
+    "vendor": "KwaiVGI",
+    "license": "MIT",
+    "year": 2024
+   },
+   "hashes": {
+    "feature_extractor": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "live_portrait_feature_extractor.hash"
+     },
+     "path": "live_portrait_feature_extractor.hash"
+    },
+    "motion_extractor": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "live_portrait_motion_extractor.hash"
+     },
+     "path": "live_portrait_motion_extractor.hash"
+    },
+    "generator": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "live_portrait_generator.hash"
+     },
+     "path": "live_portrait_generator.hash"
+    }
+   },
+   "sources": {
+    "feature_extractor": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "live_portrait_feature_extractor.onnx"
+     },
+     "path": "live_portrait_feature_extractor.onnx"
+    },
+    "motion_extractor": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "live_portrait_motion_extractor.onnx"
+     },
+     "path": "live_portrait_motion_extractor.onnx"
+    },
+    "generator": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "live_portrait_generator.onnx"
+     },
+     "path": "live_portrait_generator.onnx"
+    }
+   },
+   "template": "arcface_128",
+   "size": [
+    512,
+    512
+   ]
+  }
+ },
+ "face_editor": {
+  "live_portrait": {
+   "__metadata__": {
+    "vendor": "KwaiVGI",
+    "license": "MIT",
+    "year": 2024
+   },
+   "hashes": {
+    "feature_extractor": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "live_portrait_feature_extractor.hash"
+     },
+     "path": "live_portrait_feature_extractor.hash"
+    },
+    "motion_extractor": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "live_portrait_motion_extractor.hash"
+     },
+     "path": "live_portrait_motion_extractor.hash"
+    },
+    "eye_retargeter": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "live_portrait_eye_retargeter.hash"
+     },
+     "path": "live_portrait_eye_retargeter.hash"
+    },
+    "lip_retargeter": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "live_portrait_lip_retargeter.hash"
+     },
+     "path": "live_portrait_lip_retargeter.hash"
+    },
+    "stitcher": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "live_portrait_stitcher.hash"
+     },
+     "path": "live_portrait_stitcher.hash"
+    },
+    "generator": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "live_portrait_generator.hash"
+     },
+     "path": "live_portrait_generator.hash"
+    }
+   },
+   "sources": {
+    "feature_extractor": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "live_portrait_feature_extractor.onnx"
+     },
+     "path": "live_portrait_feature_extractor.onnx"
+    },
+    "motion_extractor": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "live_portrait_motion_extractor.onnx"
+     },
+     "path": "live_portrait_motion_extractor.onnx"
+    },
+    "eye_retargeter": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "live_portrait_eye_retargeter.onnx"
+     },
+     "path": "live_portrait_eye_retargeter.onnx"
+    },
+    "lip_retargeter": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "live_portrait_lip_retargeter.onnx"
+     },
+     "path": "live_portrait_lip_retargeter.onnx"
+    },
+    "stitcher": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "live_portrait_stitcher.onnx"
+     },
+     "path": "live_portrait_stitcher.onnx"
+    },
+    "generator": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "live_portrait_generator.onnx"
+     },
+     "path": "live_portrait_generator.onnx"
+    }
+   },
+   "template": "ffhq_512",
+   "size": [
+    512,
+    512
+   ]
+  }
+ },
+ "face_enhancer": {
+  "codeformer": {
+   "__metadata__": {
+    "vendor": "sczhou",
+    "license": "S-Lab-1.0",
+    "year": 2022
+   },
+   "hashes": {
+    "face_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "codeformer.hash"
+     },
+     "path": "codeformer.hash"
+    }
+   },
+   "sources": {
+    "face_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "codeformer.onnx"
+     },
+     "path": "codeformer.onnx"
+    }
+   },
+   "template": "ffhq_512",
+   "size": [
+    512,
+    512
+   ]
+  },
+  "gfpgan_1.2": {
+   "__metadata__": {
+    "vendor": "TencentARC",
+    "license": "Apache-2.0",
+    "year": 2022
+   },
+   "hashes": {
+    "face_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "gfpgan_1.2.hash"
+     },
+     "path": "gfpgan_1.2.hash"
+    }
+   },
+   "sources": {
+    "face_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "gfpgan_1.2.onnx"
+     },
+     "path": "gfpgan_1.2.onnx"
+    }
+   },
+   "template": "ffhq_512",
+   "size": [
+    512,
+    512
+   ]
+  },
+  "gfpgan_1.3": {
+   "__metadata__": {
+    "vendor": "TencentARC",
+    "license": "Apache-2.0",
+    "year": 2022
+   },
+   "hashes": {
+    "face_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "gfpgan_1.3.hash"
+     },
+     "path": "gfpgan_1.3.hash"
+    }
+   },
+   "sources": {
+    "face_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "gfpgan_1.3.onnx"
+     },
+     "path": "gfpgan_1.3.onnx"
+    }
+   },
+   "template": "ffhq_512",
+   "size": [
+    512,
+    512
+   ]
+  },
+  "gfpgan_1.4": {
+   "__metadata__": {
+    "vendor": "TencentARC",
+    "license": "Apache-2.0",
+    "year": 2022
+   },
+   "hashes": {
+    "face_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "gfpgan_1.4.hash"
+     },
+     "path": "gfpgan_1.4.hash"
+    }
+   },
+   "sources": {
+    "face_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "gfpgan_1.4.onnx"
+     },
+     "path": "gfpgan_1.4.onnx"
+    }
+   },
+   "template": "ffhq_512",
+   "size": [
+    512,
+    512
+   ]
+  },
+  "gpen_bfr_256": {
+   "__metadata__": {
+    "vendor": "yangxy",
+    "license": "Non-Commercial",
+    "year": 2021
+   },
+   "hashes": {
+    "face_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "gpen_bfr_256.hash"
+     },
+     "path": "gpen_bfr_256.hash"
+    }
+   },
+   "sources": {
+    "face_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "gpen_bfr_256.onnx"
+     },
+     "path": "gpen_bfr_256.onnx"
+    }
+   },
+   "template": "arcface_128",
+   "size": [
+    256,
+    256
+   ]
+  },
+  "gpen_bfr_512": {
+   "__metadata__": {
+    "vendor": "yangxy",
+    "license": "Non-Commercial",
+    "year": 2021
+   },
+   "hashes": {
+    "face_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "gpen_bfr_512.hash"
+     },
+     "path": "gpen_bfr_512.hash"
+    }
+   },
+   "sources": {
+    "face_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "gpen_bfr_512.onnx"
+     },
+     "path": "gpen_bfr_512.onnx"
+    }
+   },
+   "template": "ffhq_512",
+   "size": [
+    512,
+    512
+   ]
+  },
+  "gpen_bfr_1024": {
+   "__metadata__": {
+    "vendor": "yangxy",
+    "license": "Non-Commercial",
+    "year": 2021
+   },
+   "hashes": {
+    "face_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "gpen_bfr_1024.hash"
+     },
+     "path": "gpen_bfr_1024.hash"
+    }
+   },
+   "sources": {
+    "face_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "gpen_bfr_1024.onnx"
+     },
+     "path": "gpen_bfr_1024.onnx"
+    }
+   },
+   "template": "ffhq_512",
+   "size": [
+    1024,
+    1024
+   ]
+  },
+  "gpen_bfr_2048": {
+   "__metadata__": {
+    "vendor": "yangxy",
+    "license": "Non-Commercial",
+    "year": 2021
+   },
+   "hashes": {
+    "face_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "gpen_bfr_2048.hash"
+     },
+     "path": "gpen_bfr_2048.hash"
+    }
+   },
+   "sources": {
+    "face_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "gpen_bfr_2048.onnx"
+     },
+     "path": "gpen_bfr_2048.onnx"
+    }
+   },
+   "template": "ffhq_512",
+   "size": [
+    2048,
+    2048
+   ]
+  },
+  "restoreformer_plus_plus": {
+   "__metadata__": {
+    "vendor": "wzhouxiff",
+    "license": "Apache-2.0",
+    "year": 2022
+   },
+   "hashes": {
+    "face_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "restoreformer_plus_plus.hash"
+     },
+     "path": "restoreformer_plus_plus.hash"
+    }
+   },
+   "sources": {
+    "face_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "restoreformer_plus_plus.onnx"
+     },
+     "path": "restoreformer_plus_plus.onnx"
+    }
+   },
+   "template": "ffhq_512",
+   "size": [
+    512,
+    512
+   ]
+  }
+ },
+ "face_swapper": {
+  "alphaface_256": {
+   "__metadata__": {
+    "vendor": "AlphaFace",
+    "license": "Non-Commercial",
+    "year": 2026
+   },
+   "hashes": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.9.0",
+      "file": "alphaface_256.hash"
+     },
+     "path": "alphaface_256.hash"
+    }
+   },
+   "sources": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.9.0",
+      "file": "alphaface_256.onnx"
+     },
+     "path": "alphaface_256.onnx"
+    }
+   },
+   "type": "alphaface",
+   "template": "arcface_128",
+   "size": [
+    256,
+    256
+   ],
+   "mean": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "standard_deviation": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "blendswap_256": {
+   "__metadata__": {
+    "vendor": "mapooon",
+    "license": "Non-Commercial",
+    "year": 2023
+   },
+   "hashes": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "blendswap_256.hash"
+     },
+     "path": "blendswap_256.hash"
+    }
+   },
+   "sources": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "blendswap_256.onnx"
+     },
+     "path": "blendswap_256.onnx"
+    }
+   },
+   "type": "blendswap",
+   "template": "ffhq_512",
+   "size": [
+    256,
+    256
+   ],
+   "mean": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "standard_deviation": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "ghost_1_256": {
+   "__metadata__": {
+    "vendor": "ai-forever",
+    "license": "Apache-2.0",
+    "year": 2022
+   },
+   "hashes": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "ghost_1_256.hash"
+     },
+     "path": "ghost_1_256.hash"
+    },
+    "embedding_converter": {
+     "url": {
+      "base": "models-3.4.0",
+      "file": "crossface_ghost.hash"
+     },
+     "path": "crossface_ghost.hash"
+    }
+   },
+   "sources": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "ghost_1_256.onnx"
+     },
+     "path": "ghost_1_256.onnx"
+    },
+    "embedding_converter": {
+     "url": {
+      "base": "models-3.4.0",
+      "file": "crossface_ghost.onnx"
+     },
+     "path": "crossface_ghost.onnx"
+    }
+   },
+   "type": "ghost",
+   "template": "arcface_112_v1",
+   "size": [
+    256,
+    256
+   ],
+   "mean": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "standard_deviation": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "ghost_2_256": {
+   "__metadata__": {
+    "vendor": "ai-forever",
+    "license": "Apache-2.0",
+    "year": 2022
+   },
+   "hashes": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "ghost_2_256.hash"
+     },
+     "path": "ghost_2_256.hash"
+    },
+    "embedding_converter": {
+     "url": {
+      "base": "models-3.4.0",
+      "file": "crossface_ghost.hash"
+     },
+     "path": "crossface_ghost.hash"
+    }
+   },
+   "sources": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "ghost_2_256.onnx"
+     },
+     "path": "ghost_2_256.onnx"
+    },
+    "embedding_converter": {
+     "url": {
+      "base": "models-3.4.0",
+      "file": "crossface_ghost.onnx"
+     },
+     "path": "crossface_ghost.onnx"
+    }
+   },
+   "type": "ghost",
+   "template": "arcface_112_v1",
+   "size": [
+    256,
+    256
+   ],
+   "mean": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "standard_deviation": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "ghost_3_256": {
+   "__metadata__": {
+    "vendor": "ai-forever",
+    "license": "Apache-2.0",
+    "year": 2022
+   },
+   "hashes": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "ghost_3_256.hash"
+     },
+     "path": "ghost_3_256.hash"
+    },
+    "embedding_converter": {
+     "url": {
+      "base": "models-3.4.0",
+      "file": "crossface_ghost.hash"
+     },
+     "path": "crossface_ghost.hash"
+    }
+   },
+   "sources": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "ghost_3_256.onnx"
+     },
+     "path": "ghost_3_256.onnx"
+    },
+    "embedding_converter": {
+     "url": {
+      "base": "models-3.4.0",
+      "file": "crossface_ghost.onnx"
+     },
+     "path": "crossface_ghost.onnx"
+    }
+   },
+   "type": "ghost",
+   "template": "arcface_112_v1",
+   "size": [
+    256,
+    256
+   ],
+   "mean": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "standard_deviation": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "hififace_unofficial_256": {
+   "__metadata__": {
+    "vendor": "GuijiAI",
+    "license": "Unknown",
+    "year": 2021
+   },
+   "hashes": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.1.0",
+      "file": "hififace_unofficial_256.hash"
+     },
+     "path": "hififace_unofficial_256.hash"
+    },
+    "embedding_converter": {
+     "url": {
+      "base": "models-3.4.0",
+      "file": "crossface_hififace.hash"
+     },
+     "path": "crossface_hififace.hash"
+    }
+   },
+   "sources": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.1.0",
+      "file": "hififace_unofficial_256.onnx"
+     },
+     "path": "hififace_unofficial_256.onnx"
+    },
+    "embedding_converter": {
+     "url": {
+      "base": "models-3.4.0",
+      "file": "crossface_hififace.onnx"
+     },
+     "path": "crossface_hififace.onnx"
+    }
+   },
+   "type": "hififace",
+   "template": "mtcnn_512",
+   "size": [
+    256,
+    256
+   ],
+   "mean": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "standard_deviation": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "hyperswap_1a_256": {
+   "__metadata__": {
+    "vendor": "FaceFusion",
+    "license": "ResearchRAIL",
+    "year": 2025
+   },
+   "hashes": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.3.0",
+      "file": "hyperswap_1a_256.hash"
+     },
+     "path": "hyperswap_1a_256.hash"
+    }
+   },
+   "sources": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.3.0",
+      "file": "hyperswap_1a_256.onnx"
+     },
+     "path": "hyperswap_1a_256.onnx"
+    }
+   },
+   "precision": "fp16",
+   "type": "hyperswap",
+   "template": "arcface_128",
+   "size": [
+    256,
+    256
+   ],
+   "mean": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "standard_deviation": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "hyperswap_1b_256": {
+   "__metadata__": {
+    "vendor": "FaceFusion",
+    "license": "ResearchRAIL",
+    "year": 2025
+   },
+   "hashes": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.3.0",
+      "file": "hyperswap_1b_256.hash"
+     },
+     "path": "hyperswap_1b_256.hash"
+    }
+   },
+   "sources": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.3.0",
+      "file": "hyperswap_1b_256.onnx"
+     },
+     "path": "hyperswap_1b_256.onnx"
+    }
+   },
+   "precision": "fp16",
+   "type": "hyperswap",
+   "template": "arcface_128",
+   "size": [
+    256,
+    256
+   ],
+   "mean": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "standard_deviation": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "hyperswap_1c_256": {
+   "__metadata__": {
+    "vendor": "FaceFusion",
+    "license": "ResearchRAIL",
+    "year": 2025
+   },
+   "hashes": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.3.0",
+      "file": "hyperswap_1c_256.hash"
+     },
+     "path": "hyperswap_1c_256.hash"
+    }
+   },
+   "sources": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.3.0",
+      "file": "hyperswap_1c_256.onnx"
+     },
+     "path": "hyperswap_1c_256.onnx"
+    }
+   },
+   "precision": "fp16",
+   "type": "hyperswap",
+   "template": "arcface_128",
+   "size": [
+    256,
+    256
+   ],
+   "mean": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "standard_deviation": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "inswapper_128": {
+   "__metadata__": {
+    "vendor": "InsightFace",
+    "license": "Non-Commercial",
+    "year": 2023
+   },
+   "hashes": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "inswapper_128.hash"
+     },
+     "path": "inswapper_128.hash"
+    }
+   },
+   "sources": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "inswapper_128.onnx"
+     },
+     "path": "inswapper_128.onnx"
+    }
+   },
+   "type": "inswapper",
+   "template": "arcface_128",
+   "size": [
+    128,
+    128
+   ],
+   "mean": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "standard_deviation": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "inswapper_128_fp16": {
+   "__metadata__": {
+    "vendor": "InsightFace",
+    "license": "Non-Commercial",
+    "year": 2023
+   },
+   "hashes": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "inswapper_128_fp16.hash"
+     },
+     "path": "inswapper_128_fp16.hash"
+    }
+   },
+   "sources": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "inswapper_128_fp16.onnx"
+     },
+     "path": "inswapper_128_fp16.onnx"
+    }
+   },
+   "precision": "fp16",
+   "type": "inswapper",
+   "template": "arcface_128",
+   "size": [
+    128,
+    128
+   ],
+   "mean": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "standard_deviation": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "simswap_256": {
+   "__metadata__": {
+    "vendor": "neuralchen",
+    "license": "Non-Commercial",
+    "year": 2020
+   },
+   "hashes": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "simswap_256.hash"
+     },
+     "path": "simswap_256.hash"
+    },
+    "embedding_converter": {
+     "url": {
+      "base": "models-3.4.0",
+      "file": "crossface_simswap.hash"
+     },
+     "path": "crossface_simswap.hash"
+    }
+   },
+   "sources": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "simswap_256.onnx"
+     },
+     "path": "simswap_256.onnx"
+    },
+    "embedding_converter": {
+     "url": {
+      "base": "models-3.4.0",
+      "file": "crossface_simswap.onnx"
+     },
+     "path": "crossface_simswap.onnx"
+    }
+   },
+   "type": "simswap",
+   "template": "arcface_112_v1",
+   "size": [
+    256,
+    256
+   ],
+   "mean": [
+    0.485,
+    0.456,
+    0.406
+   ],
+   "standard_deviation": [
+    0.229,
+    0.224,
+    0.225
+   ]
+  },
+  "simswap_unofficial_512": {
+   "__metadata__": {
+    "vendor": "neuralchen",
+    "license": "Non-Commercial",
+    "year": 2020
+   },
+   "hashes": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "simswap_unofficial_512.hash"
+     },
+     "path": "simswap_unofficial_512.hash"
+    },
+    "embedding_converter": {
+     "url": {
+      "base": "models-3.4.0",
+      "file": "crossface_simswap.hash"
+     },
+     "path": "crossface_simswap.hash"
+    }
+   },
+   "sources": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "simswap_unofficial_512.onnx"
+     },
+     "path": "simswap_unofficial_512.onnx"
+    },
+    "embedding_converter": {
+     "url": {
+      "base": "models-3.4.0",
+      "file": "crossface_simswap.onnx"
+     },
+     "path": "crossface_simswap.onnx"
+    }
+   },
+   "type": "simswap",
+   "template": "arcface_112_v1",
+   "size": [
+    512,
+    512
+   ],
+   "mean": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "standard_deviation": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "uniface_256": {
+   "__metadata__": {
+    "vendor": "xc-csc101",
+    "license": "Unknown",
+    "year": 2022
+   },
+   "hashes": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "uniface_256.hash"
+     },
+     "path": "uniface_256.hash"
+    }
+   },
+   "sources": {
+    "face_swapper": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "uniface_256.onnx"
+     },
+     "path": "uniface_256.onnx"
+    }
+   },
+   "type": "uniface",
+   "template": "ffhq_512",
+   "size": [
+    256,
+    256
+   ],
+   "mean": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "standard_deviation": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  }
+ },
+ "frame_colorizer": {
+  "ddcolor": {
+   "__metadata__": {
+    "vendor": "piddnad",
+    "license": "Apache-2.0",
+    "year": 2023
+   },
+   "hashes": {
+    "frame_colorizer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "ddcolor.hash"
+     },
+     "path": "ddcolor.hash"
+    }
+   },
+   "sources": {
+    "frame_colorizer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "ddcolor.onnx"
+     },
+     "path": "ddcolor.onnx"
+    }
+   },
+   "type": "ddcolor"
+  },
+  "ddcolor_artistic": {
+   "__metadata__": {
+    "vendor": "piddnad",
+    "license": "Apache-2.0",
+    "year": 2023
+   },
+   "hashes": {
+    "frame_colorizer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "ddcolor_artistic.hash"
+     },
+     "path": "ddcolor_artistic.hash"
+    }
+   },
+   "sources": {
+    "frame_colorizer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "ddcolor_artistic.onnx"
+     },
+     "path": "ddcolor_artistic.onnx"
+    }
+   },
+   "type": "ddcolor"
+  },
+  "deoldify": {
+   "__metadata__": {
+    "vendor": "jantic",
+    "license": "MIT",
+    "year": 2022
+   },
+   "hashes": {
+    "frame_colorizer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "deoldify.hash"
+     },
+     "path": "deoldify.hash"
+    }
+   },
+   "sources": {
+    "frame_colorizer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "deoldify.onnx"
+     },
+     "path": "deoldify.onnx"
+    }
+   },
+   "type": "deoldify"
+  },
+  "deoldify_artistic": {
+   "__metadata__": {
+    "vendor": "jantic",
+    "license": "MIT",
+    "year": 2022
+   },
+   "hashes": {
+    "frame_colorizer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "deoldify_artistic.hash"
+     },
+     "path": "deoldify_artistic.hash"
+    }
+   },
+   "sources": {
+    "frame_colorizer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "deoldify_artistic.onnx"
+     },
+     "path": "deoldify_artistic.onnx"
+    }
+   },
+   "type": "deoldify"
+  },
+  "deoldify_stable": {
+   "__metadata__": {
+    "vendor": "jantic",
+    "license": "MIT",
+    "year": 2022
+   },
+   "hashes": {
+    "frame_colorizer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "deoldify_stable.hash"
+     },
+     "path": "deoldify_stable.hash"
+    }
+   },
+   "sources": {
+    "frame_colorizer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "deoldify_stable.onnx"
+     },
+     "path": "deoldify_stable.onnx"
+    }
+   },
+   "type": "deoldify"
+  }
+ },
+ "frame_enhancer": {
+  "clear_reality_x4": {
+   "__metadata__": {
+    "vendor": "Kim2091",
+    "license": "Non-Commercial",
+    "year": 2023
+   },
+   "hashes": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "clear_reality_x4.hash"
+     },
+     "path": "clear_reality_x4.hash"
+    }
+   },
+   "sources": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "clear_reality_x4.onnx"
+     },
+     "path": "clear_reality_x4.onnx"
+    }
+   },
+   "size": [
+    128,
+    8,
+    4
+   ],
+   "scale": 4
+  },
+  "face_dat_x4": {
+   "__metadata__": {
+    "vendor": "Helaman",
+    "license": "CC-BY-4.0",
+    "year": 2023
+   },
+   "hashes": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "face_dat_x4.hash"
+     },
+     "path": "face_dat_x4.hash"
+    }
+   },
+   "sources": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "face_dat_x4.onnx"
+     },
+     "path": "face_dat_x4.onnx"
+    }
+   },
+   "size": [
+    128,
+    8,
+    4
+   ],
+   "scale": 4
+  },
+  "nomos8k_sc_x4": {
+   "__metadata__": {
+    "vendor": "Phhofm",
+    "license": "CC-BY-4.0",
+    "year": 2023
+   },
+   "hashes": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "nomos8k_sc_x4.hash"
+     },
+     "path": "nomos8k_sc_x4.hash"
+    }
+   },
+   "sources": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "nomos8k_sc_x4.onnx"
+     },
+     "path": "nomos8k_sc_x4.onnx"
+    }
+   },
+   "size": [
+    128,
+    8,
+    4
+   ],
+   "scale": 4
+  },
+  "real_esrgan_x2": {
+   "__metadata__": {
+    "vendor": "xinntao",
+    "license": "BSD-3-Clause",
+    "year": 2021
+   },
+   "hashes": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "real_esrgan_x2.hash"
+     },
+     "path": "real_esrgan_x2.hash"
+    }
+   },
+   "sources": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "real_esrgan_x2.onnx"
+     },
+     "path": "real_esrgan_x2.onnx"
+    }
+   },
+   "size": [
+    256,
+    16,
+    8
+   ],
+   "scale": 2
+  },
+  "real_esrgan_x2_fp16": {
+   "__metadata__": {
+    "vendor": "xinntao",
+    "license": "BSD-3-Clause",
+    "year": 2021
+   },
+   "hashes": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "real_esrgan_x2_fp16.hash"
+     },
+     "path": "real_esrgan_x2_fp16.hash"
+    }
+   },
+   "sources": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "real_esrgan_x2_fp16.onnx"
+     },
+     "path": "real_esrgan_x2_fp16.onnx"
+    }
+   },
+   "precision": "fp16",
+   "size": [
+    256,
+    16,
+    8
+   ],
+   "scale": 2
+  },
+  "real_esrgan_x4": {
+   "__metadata__": {
+    "vendor": "xinntao",
+    "license": "BSD-3-Clause",
+    "year": 2021
+   },
+   "hashes": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "real_esrgan_x4.hash"
+     },
+     "path": "real_esrgan_x4.hash"
+    }
+   },
+   "sources": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "real_esrgan_x4.onnx"
+     },
+     "path": "real_esrgan_x4.onnx"
+    }
+   },
+   "size": [
+    256,
+    16,
+    8
+   ],
+   "scale": 4
+  },
+  "real_esrgan_x4_fp16": {
+   "__metadata__": {
+    "vendor": "xinntao",
+    "license": "BSD-3-Clause",
+    "year": 2021
+   },
+   "hashes": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "real_esrgan_x4_fp16.hash"
+     },
+     "path": "real_esrgan_x4_fp16.hash"
+    }
+   },
+   "sources": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "real_esrgan_x4_fp16.onnx"
+     },
+     "path": "real_esrgan_x4_fp16.onnx"
+    }
+   },
+   "precision": "fp16",
+   "size": [
+    256,
+    16,
+    8
+   ],
+   "scale": 4
+  },
+  "real_esrgan_x8": {
+   "__metadata__": {
+    "vendor": "xinntao",
+    "license": "BSD-3-Clause",
+    "year": 2021
+   },
+   "hashes": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "real_esrgan_x8.hash"
+     },
+     "path": "real_esrgan_x8.hash"
+    }
+   },
+   "sources": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "real_esrgan_x8.onnx"
+     },
+     "path": "real_esrgan_x8.onnx"
+    }
+   },
+   "size": [
+    256,
+    16,
+    8
+   ],
+   "scale": 8
+  },
+  "real_esrgan_x8_fp16": {
+   "__metadata__": {
+    "vendor": "xinntao",
+    "license": "BSD-3-Clause",
+    "year": 2021
+   },
+   "hashes": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "real_esrgan_x8_fp16.hash"
+     },
+     "path": "real_esrgan_x8_fp16.hash"
+    }
+   },
+   "sources": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "real_esrgan_x8_fp16.onnx"
+     },
+     "path": "real_esrgan_x8_fp16.onnx"
+    }
+   },
+   "precision": "fp16",
+   "size": [
+    256,
+    16,
+    8
+   ],
+   "scale": 8
+  },
+  "real_hatgan_x4": {
+   "__metadata__": {
+    "vendor": "XPixelGroup",
+    "license": "Apache-2.0",
+    "year": 2023
+   },
+   "hashes": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "real_hatgan_x4.hash"
+     },
+     "path": "real_hatgan_x4.hash"
+    }
+   },
+   "sources": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "real_hatgan_x4.onnx"
+     },
+     "path": "real_hatgan_x4.onnx"
+    }
+   },
+   "size": [
+    256,
+    16,
+    8
+   ],
+   "scale": 4
+  },
+  "real_web_photo_x4": {
+   "__metadata__": {
+    "vendor": "Helaman",
+    "license": "CC-BY-4.0",
+    "year": 2024
+   },
+   "hashes": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.1.0",
+      "file": "real_web_photo_x4.hash"
+     },
+     "path": "real_web_photo_x4.hash"
+    }
+   },
+   "sources": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.1.0",
+      "file": "real_web_photo_x4.onnx"
+     },
+     "path": "real_web_photo_x4.onnx"
+    }
+   },
+   "size": [
+    64,
+    4,
+    2
+   ],
+   "scale": 4
+  },
+  "realistic_rescaler_x4": {
+   "__metadata__": {
+    "vendor": "Mutin Choler",
+    "license": "WTFPL",
+    "year": 2023
+   },
+   "hashes": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.1.0",
+      "file": "realistic_rescaler_x4.hash"
+     },
+     "path": "realistic_rescaler_x4.hash"
+    }
+   },
+   "sources": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.1.0",
+      "file": "realistic_rescaler_x4.onnx"
+     },
+     "path": "realistic_rescaler_x4.onnx"
+    }
+   },
+   "size": [
+    128,
+    8,
+    4
+   ],
+   "scale": 4
+  },
+  "remacri_x4": {
+   "__metadata__": {
+    "vendor": "FoolhardyVEVO",
+    "license": "Non-Commercial",
+    "year": 2021
+   },
+   "hashes": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.1.0",
+      "file": "remacri_x4.hash"
+     },
+     "path": "remacri_x4.hash"
+    }
+   },
+   "sources": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.1.0",
+      "file": "remacri_x4.onnx"
+     },
+     "path": "remacri_x4.onnx"
+    }
+   },
+   "size": [
+    128,
+    8,
+    4
+   ],
+   "scale": 4
+  },
+  "siax_x4": {
+   "__metadata__": {
+    "vendor": "NMKD",
+    "license": "WTFPL",
+    "year": 2021
+   },
+   "hashes": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.1.0",
+      "file": "siax_x4.hash"
+     },
+     "path": "siax_x4.hash"
+    }
+   },
+   "sources": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.1.0",
+      "file": "siax_x4.onnx"
+     },
+     "path": "siax_x4.onnx"
+    }
+   },
+   "size": [
+    128,
+    8,
+    4
+   ],
+   "scale": 4
+  },
+  "span_kendata_x4": {
+   "__metadata__": {
+    "vendor": "terrainer",
+    "license": "Non-Commercial",
+    "year": 2024
+   },
+   "hashes": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "span_kendata_x4.hash"
+     },
+     "path": "span_kendata_x4.hash"
+    }
+   },
+   "sources": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "span_kendata_x4.onnx"
+     },
+     "path": "span_kendata_x4.onnx"
+    }
+   },
+   "size": [
+    128,
+    8,
+    4
+   ],
+   "scale": 4
+  },
+  "swin2_sr_x4": {
+   "__metadata__": {
+    "vendor": "mv-lab",
+    "license": "Apache-2.0",
+    "year": 2022
+   },
+   "hashes": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.1.0",
+      "file": "swin2_sr_x4.hash"
+     },
+     "path": "swin2_sr_x4.hash"
+    }
+   },
+   "sources": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.1.0",
+      "file": "swin2_sr_x4.onnx"
+     },
+     "path": "swin2_sr_x4.onnx"
+    }
+   },
+   "size": [
+    128,
+    8,
+    4
+   ],
+   "scale": 4
+  },
+  "tghq_face_x8": {
+   "__metadata__": {
+    "vendor": "TorrentGuy",
+    "license": "GPL-3.0",
+    "year": 2019
+   },
+   "hashes": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "tghq_face_x8.hash"
+     },
+     "path": "tghq_face_x8.hash"
+    }
+   },
+   "sources": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.5.0",
+      "file": "tghq_face_x8.onnx"
+     },
+     "path": "tghq_face_x8.onnx"
+    }
+   },
+   "size": [
+    128,
+    8,
+    4
+   ],
+   "scale": 8
+  },
+  "ultra_sharp_x4": {
+   "__metadata__": {
+    "vendor": "Kim2091",
+    "license": "Non-Commercial",
+    "year": 2021
+   },
+   "hashes": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "ultra_sharp_x4.hash"
+     },
+     "path": "ultra_sharp_x4.hash"
+    }
+   },
+   "sources": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "ultra_sharp_x4.onnx"
+     },
+     "path": "ultra_sharp_x4.onnx"
+    }
+   },
+   "size": [
+    128,
+    8,
+    4
+   ],
+   "scale": 4
+  },
+  "ultra_sharp_2_x4": {
+   "__metadata__": {
+    "vendor": "Kim2091",
+    "license": "Non-Commercial",
+    "year": 2025
+   },
+   "hashes": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.3.0",
+      "file": "ultra_sharp_2_x4.hash"
+     },
+     "path": "ultra_sharp_2_x4.hash"
+    }
+   },
+   "sources": {
+    "frame_enhancer": {
+     "url": {
+      "base": "models-3.3.0",
+      "file": "ultra_sharp_2_x4.onnx"
+     },
+     "path": "ultra_sharp_2_x4.onnx"
+    }
+   },
+   "size": [
+    1024,
+    64,
+    32
+   ],
+   "scale": 4
+  }
+ },
+ "lip_syncer": {
+  "edtalk_256": {
+   "__metadata__": {
+    "vendor": "tanshuai0219",
+    "license": "Apache-2.0",
+    "year": 2024
+   },
+   "hashes": {
+    "lip_syncer": {
+     "url": {
+      "base": "models-3.3.0",
+      "file": "edtalk_256.hash"
+     },
+     "path": "edtalk_256.hash"
+    }
+   },
+   "sources": {
+    "lip_syncer": {
+     "url": {
+      "base": "models-3.3.0",
+      "file": "edtalk_256.onnx"
+     },
+     "path": "edtalk_256.onnx"
+    }
+   },
+   "type": "edtalk",
+   "size": [
+    256,
+    256
+   ]
+  },
+  "wav2lip_96": {
+   "__metadata__": {
+    "vendor": "Rudrabha",
+    "license": "Non-Commercial",
+    "year": 2020
+   },
+   "hashes": {
+    "lip_syncer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "wav2lip_96.hash"
+     },
+     "path": "wav2lip_96.hash"
+    }
+   },
+   "sources": {
+    "lip_syncer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "wav2lip_96.onnx"
+     },
+     "path": "wav2lip_96.onnx"
+    }
+   },
+   "type": "wav2lip",
+   "size": [
+    96,
+    96
+   ]
+  },
+  "wav2lip_gan_96": {
+   "__metadata__": {
+    "vendor": "Rudrabha",
+    "license": "Non-Commercial",
+    "year": 2020
+   },
+   "hashes": {
+    "lip_syncer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "wav2lip_gan_96.hash"
+     },
+     "path": "wav2lip_gan_96.hash"
+    }
+   },
+   "sources": {
+    "lip_syncer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "wav2lip_gan_96.onnx"
+     },
+     "path": "wav2lip_gan_96.onnx"
+    }
+   },
+   "type": "wav2lip",
+   "size": [
+    96,
+    96
+   ]
+  }
+ },
+ "face_detector": {
+  "retinaface": {
+   "__metadata__": {
+    "vendor": "InsightFace",
+    "license": "Non-Commercial",
+    "year": 2020
+   },
+   "hashes": {
+    "retinaface": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "retinaface_10g.hash"
+     },
+     "path": "retinaface_10g.hash"
+    }
+   },
+   "sources": {
+    "retinaface": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "retinaface_10g.onnx"
+     },
+     "path": "retinaface_10g.onnx"
+    }
+   }
+  },
+  "scrfd": {
+   "__metadata__": {
+    "vendor": "InsightFace",
+    "license": "Non-Commercial",
+    "year": 2021
+   },
+   "hashes": {
+    "scrfd": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "scrfd_2.5g.hash"
+     },
+     "path": "scrfd_2.5g.hash"
+    }
+   },
+   "sources": {
+    "scrfd": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "scrfd_2.5g.onnx"
+     },
+     "path": "scrfd_2.5g.onnx"
+    }
+   }
+  },
+  "yolo_face": {
+   "__metadata__": {
+    "vendor": "derronqi",
+    "license": "GPL-3.0",
+    "year": 2022
+   },
+   "hashes": {
+    "yolo_face": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "yoloface_8n.hash"
+     },
+     "path": "yoloface_8n.hash"
+    }
+   },
+   "sources": {
+    "yolo_face": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "yoloface_8n.onnx"
+     },
+     "path": "yoloface_8n.onnx"
+    }
+   }
+  },
+  "yunet": {
+   "__metadata__": {
+    "vendor": "OpenCV",
+    "license": "MIT",
+    "year": 2023
+   },
+   "hashes": {
+    "yunet": {
+     "url": {
+      "base": "models-3.4.0",
+      "file": "yunet_2023_mar.hash"
+     },
+     "path": "yunet_2023_mar.hash"
+    }
+   },
+   "sources": {
+    "yunet": {
+     "url": {
+      "base": "models-3.4.0",
+      "file": "yunet_2023_mar.onnx"
+     },
+     "path": "yunet_2023_mar.onnx"
+    }
+   }
+  }
+ },
+ "face_landmarker": {
+  "2dfan4": {
+   "__metadata__": {
+    "vendor": "breadbread1984",
+    "license": "MIT",
+    "year": 2018
+   },
+   "hashes": {
+    "2dfan4": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "2dfan4.hash"
+     },
+     "path": "2dfan4.hash"
+    }
+   },
+   "sources": {
+    "2dfan4": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "2dfan4.onnx"
+     },
+     "path": "2dfan4.onnx"
+    }
+   },
+   "size": [
+    256,
+    256
+   ]
+  },
+  "hrffa": {
+   "__metadata__": {
+    "vendor": "PINTO0309",
+    "license": "MIT",
+    "year": 2025
+   },
+   "hashes": {
+    "hrffa": {
+     "url": {
+      "base": "models-3.9.0",
+      "file": "hrffa.hash"
+     },
+     "path": "hrffa.hash"
+    }
+   },
+   "sources": {
+    "hrffa": {
+     "url": {
+      "base": "models-3.9.0",
+      "file": "hrffa.onnx"
+     },
+     "path": "hrffa.onnx"
+    }
+   },
+   "size": [
+    256,
+    256
+   ]
+  },
+  "peppa_wutz": {
+   "__metadata__": {
+    "vendor": "Unknown",
+    "license": "Apache-2.0",
+    "year": 2023
+   },
+   "hashes": {
+    "peppa_wutz": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "peppa_wutz.hash"
+     },
+     "path": "peppa_wutz.hash"
+    }
+   },
+   "sources": {
+    "peppa_wutz": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "peppa_wutz.onnx"
+     },
+     "path": "peppa_wutz.onnx"
+    }
+   },
+   "size": [
+    256,
+    256
+   ]
+  },
+  "fan_68_5": {
+   "__metadata__": {
+    "vendor": "FaceFusion",
+    "license": "OpenRAIL-M",
+    "year": 2024
+   },
+   "hashes": {
+    "fan_68_5": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "fan_68_5.hash"
+     },
+     "path": "fan_68_5.hash"
+    }
+   },
+   "sources": {
+    "fan_68_5": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "fan_68_5.onnx"
+     },
+     "path": "fan_68_5.onnx"
+    }
+   }
+  }
+ },
+ "face_recognizer": {
+  "arcface": {
+   "__metadata__": {
+    "vendor": "InsightFace",
+    "license": "Non-Commercial",
+    "year": 2018
+   },
+   "hashes": {
+    "face_recognizer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "arcface_w600k_r50.hash"
+     },
+     "path": "arcface_w600k_r50.hash"
+    }
+   },
+   "sources": {
+    "face_recognizer": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "arcface_w600k_r50.onnx"
+     },
+     "path": "arcface_w600k_r50.onnx"
+    }
+   },
+   "template": "arcface_112_v2",
+   "size": [
+    112,
+    112
+   ]
+  }
+ },
+ "face_masker": {
+  "xseg_1": {
+   "__metadata__": {
+    "vendor": "DeepFaceLab",
+    "license": "GPL-3.0",
+    "year": 2021
+   },
+   "hashes": {
+    "face_occluder": {
+     "url": {
+      "base": "models-3.1.0",
+      "file": "xseg_1.hash"
+     },
+     "path": "xseg_1.hash"
+    }
+   },
+   "sources": {
+    "face_occluder": {
+     "url": {
+      "base": "models-3.1.0",
+      "file": "xseg_1.onnx"
+     },
+     "path": "xseg_1.onnx"
+    }
+   },
+   "size": [
+    256,
+    256
+   ]
+  },
+  "xseg_2": {
+   "__metadata__": {
+    "vendor": "DeepFaceLab",
+    "license": "GPL-3.0",
+    "year": 2021
+   },
+   "hashes": {
+    "face_occluder": {
+     "url": {
+      "base": "models-3.1.0",
+      "file": "xseg_2.hash"
+     },
+     "path": "xseg_2.hash"
+    }
+   },
+   "sources": {
+    "face_occluder": {
+     "url": {
+      "base": "models-3.1.0",
+      "file": "xseg_2.onnx"
+     },
+     "path": "xseg_2.onnx"
+    }
+   },
+   "size": [
+    256,
+    256
+   ]
+  },
+  "xseg_3": {
+   "__metadata__": {
+    "vendor": "DeepFaceLab",
+    "license": "GPL-3.0",
+    "year": 2021
+   },
+   "hashes": {
+    "face_occluder": {
+     "url": {
+      "base": "models-3.2.0",
+      "file": "xseg_3.hash"
+     },
+     "path": "xseg_3.hash"
+    }
+   },
+   "sources": {
+    "face_occluder": {
+     "url": {
+      "base": "models-3.2.0",
+      "file": "xseg_3.onnx"
+     },
+     "path": "xseg_3.onnx"
+    }
+   },
+   "size": [
+    256,
+    256
+   ]
+  },
+  "bisenet_resnet_18": {
+   "__metadata__": {
+    "vendor": "yakhyo",
+    "license": "MIT",
+    "year": 2024
+   },
+   "hashes": {
+    "face_parser": {
+     "url": {
+      "base": "models-3.1.0",
+      "file": "bisenet_resnet_18.hash"
+     },
+     "path": "bisenet_resnet_18.hash"
+    }
+   },
+   "sources": {
+    "face_parser": {
+     "url": {
+      "base": "models-3.1.0",
+      "file": "bisenet_resnet_18.onnx"
+     },
+     "path": "bisenet_resnet_18.onnx"
+    }
+   },
+   "size": [
+    512,
+    512
+   ]
+  },
+  "bisenet_resnet_34": {
+   "__metadata__": {
+    "vendor": "yakhyo",
+    "license": "MIT",
+    "year": 2024
+   },
+   "hashes": {
+    "face_parser": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "bisenet_resnet_34.hash"
+     },
+     "path": "bisenet_resnet_34.hash"
+    }
+   },
+   "sources": {
+    "face_parser": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "bisenet_resnet_34.onnx"
+     },
+     "path": "bisenet_resnet_34.onnx"
+    }
+   },
+   "size": [
+    512,
+    512
+   ]
+  }
+ },
+ "face_classifier": {
+  "fairface": {
+   "__metadata__": {
+    "vendor": "dchen236",
+    "license": "CC-BY-4.0",
+    "year": 2021
+   },
+   "hashes": {
+    "face_classifier": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "fairface.hash"
+     },
+     "path": "fairface.hash"
+    }
+   },
+   "sources": {
+    "face_classifier": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "fairface.onnx"
+     },
+     "path": "fairface.onnx"
+    }
+   },
+   "template": "arcface_112_v2",
+   "size": [
+    224,
+    224
+   ],
+   "mean": [
+    0.485,
+    0.456,
+    0.406
+   ],
+   "standard_deviation": [
+    0.229,
+    0.224,
+    0.225
+   ]
+  }
+ },
+ "content_analyser": {
+  "nsfw_1": {
+   "__metadata__": {
+    "vendor": "EraX",
+    "license": "Apache-2.0",
+    "year": 2024
+   },
+   "hashes": {
+    "content_analyser": {
+     "url": {
+      "base": "models-3.3.0",
+      "file": "nsfw_1.hash"
+     },
+     "path": "nsfw_1.hash"
+    }
+   },
+   "sources": {
+    "content_analyser": {
+     "url": {
+      "base": "models-3.3.0",
+      "file": "nsfw_1.onnx"
+     },
+     "path": "nsfw_1.onnx"
+    }
+   },
+   "size": [
+    640,
+    640
+   ],
+   "mean": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "standard_deviation": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "nsfw_2": {
+   "__metadata__": {
+    "vendor": "Marqo",
+    "license": "Apache-2.0",
+    "year": 2024
+   },
+   "hashes": {
+    "content_analyser": {
+     "url": {
+      "base": "models-3.3.0",
+      "file": "nsfw_2.hash"
+     },
+     "path": "nsfw_2.hash"
+    }
+   },
+   "sources": {
+    "content_analyser": {
+     "url": {
+      "base": "models-3.3.0",
+      "file": "nsfw_2.onnx"
+     },
+     "path": "nsfw_2.onnx"
+    }
+   },
+   "size": [
+    384,
+    384
+   ],
+   "mean": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "standard_deviation": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "nsfw_3": {
+   "__metadata__": {
+    "vendor": "Freepik",
+    "license": "MIT",
+    "year": 2025
+   },
+   "hashes": {
+    "content_analyser": {
+     "url": {
+      "base": "models-3.3.0",
+      "file": "nsfw_3.hash"
+     },
+     "path": "nsfw_3.hash"
+    }
+   },
+   "sources": {
+    "content_analyser": {
+     "url": {
+      "base": "models-3.3.0",
+      "file": "nsfw_3.onnx"
+     },
+     "path": "nsfw_3.onnx"
+    }
+   },
+   "size": [
+    448,
+    448
+   ],
+   "mean": [
+    0.48145466,
+    0.4578275,
+    0.40821073
+   ],
+   "standard_deviation": [
+    0.26862954,
+    0.26130258,
+    0.27577711
+   ]
+  }
+ },
+ "voice_extractor": {
+  "kim_vocal_1": {
+   "__metadata__": {
+    "vendor": "KimberleyJensen",
+    "license": "Non-Commercial",
+    "year": 2023
+   },
+   "hashes": {
+    "voice_extractor": {
+     "url": {
+      "base": "models-3.4.0",
+      "file": "kim_vocal_1.hash"
+     },
+     "path": "kim_vocal_1.hash"
+    }
+   },
+   "sources": {
+    "voice_extractor": {
+     "url": {
+      "base": "models-3.4.0",
+      "file": "kim_vocal_1.onnx"
+     },
+     "path": "kim_vocal_1.onnx"
+    }
+   }
+  },
+  "kim_vocal_2": {
+   "__metadata__": {
+    "vendor": "KimberleyJensen",
+    "license": "Non-Commercial",
+    "year": 2023
+   },
+   "hashes": {
+    "voice_extractor": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "kim_vocal_2.hash"
+     },
+     "path": "kim_vocal_2.hash"
+    }
+   },
+   "sources": {
+    "voice_extractor": {
+     "url": {
+      "base": "models-3.0.0",
+      "file": "kim_vocal_2.onnx"
+     },
+     "path": "kim_vocal_2.onnx"
+    }
+   }
+  },
+  "uvr_mdxnet": {
+   "__metadata__": {
+    "vendor": "Anjok07",
+    "license": "MIT",
+    "year": 2023
+   },
+   "hashes": {
+    "voice_extractor": {
+     "url": {
+      "base": "models-3.4.0",
+      "file": "uvr_mdxnet.hash"
+     },
+     "path": "uvr_mdxnet.hash"
+    }
+   },
+   "sources": {
+    "voice_extractor": {
+     "url": {
+      "base": "models-3.4.0",
+      "file": "uvr_mdxnet.onnx"
+     },
+     "path": "uvr_mdxnet.onnx"
+    }
+   }
+  }
+ }
+}

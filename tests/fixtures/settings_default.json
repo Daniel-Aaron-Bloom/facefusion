@@ -1,0 +1,137 @@
+{
+  "age_modifier_direction": 0,
+  "age_modifier_model": "fran",
+  "background_remover_despill_color": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "background_remover_fill_color": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "background_remover_model": "modnet",
+  "deep_swapper_model": "iperov/elon_musk_224",
+  "deep_swapper_morph": 100,
+  "download_providers": [
+    "github",
+    "huggingface"
+  ],
+  "execution_device_id": 0,
+  "execution_providers": [
+    "coreml"
+  ],
+  "execution_thread_count": 4,
+  "expression_restorer_areas": [
+    "upper-face",
+    "lower-face"
+  ],
+  "expression_restorer_factor": 80,
+  "expression_restorer_model": "live_portrait",
+  "face_debugger_items": [
+    "face-landmark-5/68",
+    "face-mask"
+  ],
+  "face_detector_angles": [
+    0
+  ],
+  "face_detector_margin": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "face_detector_model": "yolo_face",
+  "face_detector_score": 0.5,
+  "face_detector_size": "640x640",
+  "face_editor_eye_gaze_horizontal": 0.0,
+  "face_editor_eye_gaze_vertical": 0.0,
+  "face_editor_eye_open_ratio": 0.0,
+  "face_editor_eyebrow_direction": 0.0,
+  "face_editor_head_pitch": 0.0,
+  "face_editor_head_roll": 0.0,
+  "face_editor_head_yaw": 0.0,
+  "face_editor_lip_open_ratio": 0.0,
+  "face_editor_model": "live_portrait",
+  "face_editor_mouth_grim": 0.0,
+  "face_editor_mouth_position_horizontal": 0.0,
+  "face_editor_mouth_position_vertical": 0.0,
+  "face_editor_mouth_pout": 0.0,
+  "face_editor_mouth_purse": 0.0,
+  "face_editor_mouth_smile": 0.0,
+  "face_enhancer_blend": 80,
+  "face_enhancer_model": "gfpgan_1.4",
+  "face_enhancer_weight": 0.5,
+  "face_landmarker_model": "2dfan4",
+  "face_landmarker_score": 0.5,
+  "face_mask_areas": [
+    "upper-face",
+    "lower-face",
+    "mouth"
+  ],
+  "face_mask_blur": 0.30000001192092896,
+  "face_mask_padding": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "face_mask_regions": [
+    "skin",
+    "left-eyebrow",
+    "right-eyebrow",
+    "left-eye",
+    "right-eye",
+    "glasses",
+    "nose",
+    "mouth",
+    "upper-lip",
+    "lower-lip"
+  ],
+  "face_mask_types": [
+    "box"
+  ],
+  "face_occluder_model": "xseg_1",
+  "face_parser_model": "bisenet_resnet_34",
+  "face_selector_age_end": null,
+  "face_selector_age_start": null,
+  "face_selector_gender": null,
+  "face_selector_mode": "reference",
+  "face_selector_order": "large-small",
+  "face_selector_race": null,
+  "face_swapper_model": "hyperswap_1a_256",
+  "face_swapper_pixel_boost": "256x256",
+  "face_swapper_weight": 0.5,
+  "face_tracker_score": 0.0,
+  "frame_colorizer_blend": 100,
+  "frame_colorizer_model": "ddcolor",
+  "frame_colorizer_size": "256x256",
+  "frame_enhancer_blend": 80,
+  "frame_enhancer_model": "span_kendata_x4",
+  "lip_syncer_model": "wav2lip_gan_96",
+  "lip_syncer_weight": 0.5,
+  "output_audio_encoder": "aac",
+  "output_audio_quality": 80,
+  "output_audio_volume": 100,
+  "output_image_quality": 80,
+  "output_image_scale": 1.0,
+  "output_video_encoder": "libx264",
+  "output_video_fps": null,
+  "output_video_preset": "veryfast",
+  "output_video_quality": 80,
+  "output_video_scale": 1.0,
+  "processors": [
+    "face_swapper"
+  ],
+  "reference_face_distance": 0.30000001192092896,
+  "reference_face_position": 0,
+  "reference_frame_number": 0,
+  "target_frame_amount": 2,
+  "trim_frame_end": null,
+  "trim_frame_start": null,
+  "video_memory_strategy": "tolerant",
+  "voice_extractor_model": "kim_vocal_2"
+}

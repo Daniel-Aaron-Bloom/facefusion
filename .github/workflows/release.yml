@@ -1,0 +1,164 @@
+name: release
+
+# Push a tag like v0.2.0 (it has to match the version in Cargo.toml) to build and publish a release.
+# Run it by hand to build everything without publishing: the archives and packages are uploaded as workflow artifacts.
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Also publish the container image (never creates a GitHub release without a tag)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag matches Cargo.toml
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(awk '/^\[package\]/{p=1;next} /^\[/{p=0} p && /^version *=/{gsub(/^version *= *"|".*$/,""); print; exit}' Cargo.toml)
+          if [ "v$version" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match version $version in Cargo.toml"
+            exit 1
+          fi
+
+  build:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The Linux builds need Ubuntu 24.04: the prebuilt ONNX Runtime is built with GCC 13 and does not link against the
+          # older C++ runtime of 22.04, and the result needs glibc 2.39 (Ubuntu 24.04, Debian 13, Fedora 40 or newer).
+          # The GPU families are separate downloads because the prebuilt ONNX Runtime comes in fixed sets.
+          - { name: macos-arm64,              os: macos-14,           features: "",                       test: true }
+          - { name: linux-x86_64-cpu,         os: ubuntu-24.04,       features: "",                       test: true,  deb: true }
+          - { name: linux-x86_64-cuda,        os: ubuntu-24.04,       features: "cuda,tensorrt" }
+          - { name: linux-x86_64-openvino,    os: ubuntu-24.04,       features: "openvino" }
+          - { name: linux-x86_64-migraphx,    os: ubuntu-24.04,       features: "migraphx" }
+          - { name: linux-aarch64-cpu,        os: ubuntu-24.04-arm,   features: "",                       test: true,  deb: true }
+          - { name: linux-aarch64-cuda,       os: ubuntu-24.04-arm,   features: "cuda,tensorrt" }
+          - { name: windows-x86_64-cpu,       os: windows-latest,     features: "",                       test: true }
+          - { name: windows-x86_64-gpu,       os: windows-latest,     features: "cuda,tensorrt,directml" }
+          - { name: windows-x86_64-openvino,  os: windows-latest,     features: "openvino" }
+          - { name: windows-aarch64-directml, os: windows-11-arm,     features: "directml" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: cargo build --release --locked --features "${{ matrix.features }}"
+      - name: Set up FFmpeg (tests)
+        if: matrix.test
+        uses: AnimMouse/setup-ffmpeg@v1
+      - name: Test
+        if: matrix.test
+        run: cargo test --release --locked
+      - run: python tools/package.py ${{ matrix.name }}
+      - name: Debian package
+        if: matrix.deb
+        run: |
+          cargo install cargo-deb --locked
+          cargo deb --no-build --no-strip --output dist/
+      - name: Smoke test the archive
+        if: matrix.test && !startsWith(matrix.name, 'windows')
+        shell: bash
+        run: |
+          mkdir smoke && tar -xzf dist/*.tar.gz -C smoke
+          ./smoke/facefusion-*/facefusion --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  docker:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-linux-*-cpu
+          path: artifacts
+      - name: Unpack the binaries for the image
+        run: |
+          for pair in x86_64:amd64 aarch64:arm64; do
+            from=${pair%%:*}; to=${pair##*:}
+            mkdir -p dist/linux-$to
+            tar -xzf artifacts/package-linux-$from-cpu/*.tar.gz --strip-components=1 -C dist/linux-$to
+          done
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Publish?
+        id: publish
+        run: echo "yes=${{ startsWith(github.ref, 'refs/tags/v') || inputs.publish }}" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        if: steps.publish.outputs.yes == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') }}
+            type=raw,value=dev,enable=${{ !startsWith(github.ref, 'refs/tags/v') }}
+          labels: |
+            org.opencontainers.image.title=facefusion
+            org.opencontainers.image.description=Face swapping and enhancement for images, video and webcam, with a local web UI (CPU build)
+            org.opencontainers.image.licenses=OpenRAIL-AS
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ steps.publish.outputs.yes == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ build, docker ]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: |
+          rm -f *.sha256
+          sha256sum * > SHA256SUMS
+          cat SHA256SUMS
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          flags=""
+          case "$GITHUB_REF_NAME" in *-*) flags="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes $flags \
+            || gh release upload "$GITHUB_REF_NAME" dist/* --clobber

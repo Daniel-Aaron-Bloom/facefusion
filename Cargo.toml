@@ -1,0 +1,101 @@
+[package]
+name = "facefusion"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Face swapping and enhancement for images, video and webcam, with a local web UI"
+license-file = "LICENSE.md"
+readme = "README.md"
+publish = false
+
+[dependencies]
+anyhow = "1.0.105"
+axum = { version = "0.8", features = ["ws"] }
+base64 = "0.23.1"
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std", "serde"] }
+crc32fast = "1.5.6"
+crossbeam-channel = "0.5"
+futures-util = "0.3.34"
+image = "0.25.10"
+ort = { version = "2.0.0-rc.15", features = ["download-binaries"] }
+parking_lot = "0.13.0"
+reqwest = { version = "0.12", default-features = false, features = ["stream", "rustls-tls"] }
+rust-embed = { version = "8.14.0", features = ["mime-guess"] }
+rustfft = "6.4.1"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "fs", "io-util", "net", "signal", "sync", "time"] }
+tokio-stream = { version = "0.1.19", features = ["sync"] }
+tokio-util = "0.7"
+tower = { version = "0.5.3", features = ["util"] }
+thiserror = "2"
+tower-http = { version = "0.7.1", features = ["fs"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+safe-manually-drop = "0.1.2"
+arc-swap = "1.9.5"
+
+# `cargo deb --no-build` (release workflow): the Linux CPU packages.
+[package.metadata.deb]
+maintainer = "FaceFusion contributors"
+section = "graphics"
+priority = "optional"
+depends = "$auto, ffmpeg"
+extended-description = """\
+Face swapping and enhancement for images, video and the live webcam, with a local web UI.
+Run `facefusion` in the folder where models, jobs and outputs should live and open http://127.0.0.1:7860."""
+assets = [
+    ["target/release/facefusion", "usr/bin/", "755"],
+    ["README.md", "usr/share/doc/facefusion/README.md", "644"],
+]
+
+# CoreML only exists in the macOS binaries; asking for it elsewhere finds no matching prebuilt ONNX Runtime.
+[target.'cfg(target_os = "macos")'.dependencies]
+ort = { version = "2.0.0-rc.15", features = ["coreml"] }
+
+# Execution providers beyond the CPU (and CoreML on macOS). Each needs a prebuilt ONNX Runtime that contains it, and
+# the prebuilt builds come in fixed sets, so pick one family per build, see README ("Execution providers").
+[features]
+cuda = ["ort/cuda"]
+tensorrt = ["ort/tensorrt"]
+directml = ["ort/directml"]
+openvino = ["ort/openvino"]
+migraphx = ["ort/migraphx"]
+# ONNX Runtime 1.23 removed the ROCm provider (AMD GPUs use `migraphx`); only useful with a self-built older library.
+rocm = ["ort/rocm"]
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+# Everything pedantic asks for, except what does not fit numeric code that has to match OpenCV and numpy to the last
+# digit (hence the casts, the literals and the float comparisons) and what only adds ceremony to an application.
+pedantic = { level = "warn", priority = -1 }
+cast_precision_loss = "allow"
+cast_possible_truncation = "allow"
+cast_sign_loss = "allow"
+cast_possible_wrap = "allow"
+float_cmp = "allow"
+unreadable_literal = "allow"
+excessive_precision = "allow"
+manual_midpoint = "allow"
+many_single_char_names = "allow"
+similar_names = "allow"
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+must_use_candidate = "allow"
+return_self_not_must_use = "allow"
+doc_markdown = "allow"
+too_many_lines = "allow"
+# `Sender` arguments and `impl ToString` are consumed by being moved on, which this lint cannot see
+needless_pass_by_value = "allow"
+struct_field_names = "allow"
+wildcard_imports = "warn"
+
+[profile.dev]
+opt-level = 2
+
+[dev-dependencies]
+sha2 = "0.11.2"
+tempfile = "3.27.0"

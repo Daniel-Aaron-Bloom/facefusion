@@ -1,61 +1,407 @@
 FaceFusion
 ==========
 
-> Industry leading face manipulation platform.
+> Face swapping and enhancement for images, video and the live webcam, in one Rust binary with a local web UI.
 
-[![Build Status](https://img.shields.io/github/actions/workflow/status/facefusion/facefusion/ci.yml.svg?branch=master)](https://github.com/facefusion/facefusion/actions?query=workflow:ci)
-[![Coverage Status](https://img.shields.io/coveralls/facefusion/facefusion.svg)](https://coveralls.io/r/facefusion/facefusion)
 ![License](https://img.shields.io/badge/license-OpenRAIL--AS-green)
 
 
 Preview
 -------
 
-![Preview](https://raw.githubusercontent.com/facefusion/facefusion/master/.github/preview.png?sanitize=true)
+![Preview](.github/preview.png)
 
 
-Installation
+Getting started
+---------------
+
+### Downloads
+
+Every release on the Releases page carries an archive per platform (the executable is self-contained apart from the provider
+libraries next to it), `SHA256SUMS`, Debian packages and a container image. You still need `ffmpeg` / `ffprobe` on your `PATH`
+for video and the webcam output.
+
+| platform | download | notes |
+| --- | --- | --- |
+| macOS, Apple silicon | `facefusion-<version>-macos-arm64.tar.gz` | CoreML. Not signed: after downloading in a browser run `xattr -dr com.apple.quarantine facefusion-*` |
+| Linux x86_64 / aarch64 | `…-linux-x86_64-cpu`, `…-linux-aarch64-cpu` (`.tar.gz` or `.deb`) | glibc 2.39 or newer: Ubuntu 24.04, Debian 13, Fedora 40 |
+| Linux, NVIDIA | `…-linux-x86_64-cuda`, `…-linux-aarch64-cuda` | CUDA 13 runtime, cuDNN 9 and, for TensorRT, TensorRT 10 on the machine |
+| Linux, Intel / AMD GPU | `…-linux-x86_64-openvino`, `…-linux-x86_64-migraphx` | OpenVINO runtime / ROCm with MIGraphX |
+| Windows x86_64 | `…-windows-x86_64-cpu.zip`, `…-windows-x86_64-gpu.zip` (CUDA, TensorRT and DirectML), `…-windows-x86_64-openvino.zip` | not signed: SmartScreen asks once |
+| Windows on ARM | `…-windows-aarch64-directml.zip` | |
+
+Unpack, then run `./facefusion` (`facefusion.exe`) from the folder where models, jobs and outputs should live; they are
+created next to where you start it. The `.deb` installs `/usr/bin/facefusion` and depends on `ffmpeg`.
+Container (Linux CPU, `amd64` and `arm64`; the server has no authentication, so publish the port to localhost only):
+
+```
+docker run --rm -p 127.0.0.1:7860:7860 -v facefusion:/data ghcr.io/daniel-aaron-bloom/facefusion:latest
+```
+
+Tags: `latest` and `<version>` (plus `<major>.<minor>`) for releases, `<version>` only for pre-releases. The image is
+based on Ubuntu 24.04 and holds the Linux CPU build; GPU builds run from the archives. Models, jobs and outputs live in the `/data` volume. The GPU builds are separate downloads because the prebuilt ONNX
+Runtime comes in fixed sets (see *Execution providers*); `facefusion --version` and `--help` work everywhere.
+
+### Building from source
+
+You need a recent [Rust toolchain](https://rustup.rs) (edition 2024) and `ffmpeg` / `ffprobe` on your `PATH`.
+
+```
+cargo run --release
+# → http://127.0.0.1:7860
+```
+
+Models are downloaded on first use into `./.assets/models` and checked against their `.hash` files. The server starts
+listening immediately and warms models in the background, so the UI is usable while they load.
+
+### Configuration
+
+Everything is configured by environment variables:
+
+| variable | meaning | default |
+| --- | --- | --- |
+| `FACEFUSION_ADDR` | listen address | `127.0.0.1:7860` |
+| `FACEFUSION_MODELS` | model directory | `.assets/models` |
+| `FACEFUSION_TEMP` | uploads and outputs | `.ff_tmp` |
+| `FACEFUSION_CACHE` | compiled-model caches (CoreML, TensorRT, MIGraphX) | `.caches` |
+| `FACEFUSION_JOBS` | persistent job folders | `.jobs` |
+| `FACEFUSION_EXAMPLES` | benchmark clips | `.assets/examples` |
+| `FACEFUSION_PROVIDERS` | `cpu` pins every model to the CPU provider, whatever the UI says | accelerator where available |
+
+On macOS the models run through CoreML (fp16 models as ML Programs on CPU+GPU, compiled models cached in `.caches`);
+elsewhere, and for any model an accelerator cannot compile, ONNX Runtime falls back to the CPU.
+
+
+Execution providers
+-------------------
+
+Which accelerators exist is decided when the app is built: each is a cargo feature, and ONNX Runtime ships prebuilt in a
+few fixed sets, so a build can contain one *family*:
+
+| build for | command |
+| --- | --- |
+| NVIDIA, Linux or Windows | `cargo build --release --features cuda,tensorrt` |
+| Windows, NVIDIA and any DirectX 12 GPU in one binary | `cargo build --release --features cuda,tensorrt,directml` |
+| Windows, any DirectX 12 GPU | `cargo build --release --features directml` |
+| Intel, Linux or Windows | `cargo build --release --features openvino` |
+| AMD, Linux | `cargo build --release --features migraphx` |
+| macOS, CPU | nothing to enable: CoreML and the CPU are always built in |
+
+| provider | prebuilt for | the machine needs | what is configured |
+| --- | --- | --- | --- |
+| `cuda` | Linux x86_64 / aarch64, Windows x86_64 | NVIDIA driver, CUDA 13 runtime, cuDNN 9 | device; exhaustive cuDNN convolution search, except the heuristic one on GeForce GTX 1630 / 1650 / 1660 (detected with `nvidia-smi`) |
+| `tensorrt` | same builds as `cuda` (they ship together) | the above plus TensorRT 10 | device; engine and timing caches in `.caches/tensorrt`, optimisation level 4 |
+| `directml` | Windows x86_64 / aarch64 | a DirectX 12 GPU | device |
+| `openvino` | Linux x86_64, Windows x86_64 | the OpenVINO runtime, an Intel GPU | `GPU` / `GPU.<n>` for the device, FP32 |
+| `migraphx` | Linux x86_64 | ROCm with MIGraphX, an AMD GPU | device; compiled models are cached in `.caches/migraphx` (`ORT_MIGRAPHX_MODEL_CACHE_PATH`, unless you set it yourself) |
+| `rocm` | nowhere | a self-built ONNX Runtime older than 1.23 | device |
+
+* Combinations without a prebuilt library fail at build time and say which sets exist, for example `openvino` together
+  with `cuda`, `migraphx` or `directml`, or any accelerator other than CoreML on macOS.
+* ONNX Runtime 1.23 removed its ROCm provider; AMD GPUs use `migraphx`. The `rocm` feature only helps if you link your own
+  older ONNX Runtime (`ORT_LIB_LOCATION`, see the `ort` documentation).
+* A provider is listed when it is built in and the library reports it. That does not prove the hardware and drivers are there:
+  when a model cannot be loaded with the accelerator the server logs a warning and loads it on the CPU instead.
+* **Status:** the provider code is type-checked for every feature (`cargo check --features cuda,tensorrt,directml,openvino,migraphx,rocm,ort/alternative-backend`
+  needs no ONNX Runtime download), and CI builds each family. It has not been run on NVIDIA, AMD, Intel or Windows hardware.
+
+
+Runtime options (the Execution panel)
+-------------------------------------
+
+These apply to the whole server, not to a single run, and take effect without a restart:
+
+* **Execution providers**: the providers this build offers (the server embeds the list into `index.html`, so the UI knows
+  it before the first paint). They are tried in the order `cuda, tensorrt, rocm, migraphx, coreml, openvino, directml`, and
+  the CPU is always the last resort. The default is the single best one. Changing the choice rebuilds every loaded model with
+  the new providers in the background (the readiness meter shows it, queued runs wait for it, and a running job keeps its old
+  sessions until the new ones are ready). At least one provider stays selected. See *Execution providers* below.
+* **Device (GPU number)**: which GPU the device providers use; only shown when one of them is selected.
+* **Parallel frames** (`execution_thread_count`): frames in flight for videos and the webcam.
+* **Video memory strategy**: `tolerant` keeps every model loaded. `moderate` frees the processors' models after each job,
+  `strict` also frees the face analysers, the content analyser and the voice extractor. Freed models show as "freed, loads
+  when needed" in the readiness list and are loaded again the next time a run, preview or webcam session needs them (live
+  webcam sessions keep the models they use). The trade-off is VRAM against start-up time of the next job.
+* **Download providers**: `github`, `huggingface` (which includes its mirror). Models that are missing are fetched from the
+  selected hosts only, in that order; none selected means all.
+
+
+What it does
 ------------
 
-Be aware, the [installation](https://docs.facefusion.io/installation) needs technical skills and is not recommended for beginners. In case you are not comfortable using a terminal, our [Windows Installer](http://windows-installer.facefusion.io) and [macOS Installer](http://macos-installer.facefusion.io) get you started.
+Images, videos **and the live webcam**, with any combination of processors applied in the order you pick them:
+
+* **face_swapper** (all models, including `inswapper_128` / `_fp16`), **deep_swapper** (DFM models), **lip_syncer** (wav2lip, edtalk)
+* **face_enhancer**, **face_editor**, **age_modifier**, **expression_restorer**, **face_debugger**
+* **frame_enhancer**, **frame_colorizer**, **background_remover** (alpha kept for images and WebM/VP9 video; other video formats get the fill colour)
+* detectors (yolo_face, scrfd, retinaface, yunet), landmarkers (2dfan4, peppa_wutz, hrffa, 68/5), arcface,
+  a face classifier (gender / age / race selector filters), reference / one / many selection,
+  box / occlusion / area / region masks, output scale and quality
+* a content analyser gate, a face tracker, multi-angle detection, a persistent job manager and a benchmark
 
 
-Usage
+Design: the UI never waits on the server
+----------------------------------------
+
+* All UI state lives in the browser. Every control, file pick and toggle updates the DOM synchronously;
+  settings are then PUT to the server in the background (debounced, fire-and-forget).
+* Picked files show instantly from a local blob URL. The client invents the upload id, so a run can be
+  queued before the bytes have even arrived.
+* One SSE stream (`/api/events`) carries a readiness snapshot (per-model download/load progress and an overall meter)
+  and the job list. The header meter is drawn from that.
+* `POST /api/jobs` always returns 202 immediately. The worker (`jobs.rs`) then moves the job through
+  `waiting_uploads → waiting_models → running`, so you can queue a run while models are still loading;
+  it starts the moment the last required model is ready.
+* New processors register their model units through `Settings::required_units`, so the readiness meter and the queue
+  gating cover them automatically.
+
+
+Layout
+------
+
+| file | role |
+| --- | --- |
+| `models.json` | model registry: units, files, sizes and download URLs per provider (the UI's model lists are in `web/models.js`) |
+| `registry.rs`, `unit_id.rs`, `download.rs` | model units (`module:model` ids), provider URLs, crc32 validation against the `.hash` files |
+| `engine.rs`, `infer.rs` | ONNX Runtime sessions (CoreML + CPU on macOS) |
+| `readiness.rs`, `jobs.rs`, `uploads.rs` | background readiness, the FIFO run queue, client-id uploads |
+| `imgops.rs` | affine / warp / resize / blur with OpenCV semantics; `Img` (RGB) and `Mask` are `Image<const C>` |
+| `faces.rs`, `masks.rs`, `swapper.rs`, `pipeline.rs` | detection, landmarks, recognition, masks, swap, per-frame pipeline and the image workflow |
+| `processors/` | one module per processor |
+| `video/`, `probe.rs`, `ffmpeg.rs`, `audio.rs` | streaming video workflow (channels between reader, workers and writer), ffprobe, ffmpeg command lines, audio features for the lip syncer |
+| `jobstore.rs`, `job_id.rs`, `benchmark.rs` | persistent jobs (ids are validated file-name-safe `JobId`s), benchmark |
+| `preview.rs`, `cache.rs` | progressive preview (fake → fast → full) with detection/image caches (`Cache`, oldest entry out) |
+| `webcam.rs` | live webcam session over a WebSocket |
+| `content_analyser.rs` | NSFW gate |
+| `web/` | the UI (no build step, embedded into the binary) |
+| `tools/` | scripts that generate the reference fixtures used by the tests |
+| `tests/real_models.rs` | ignored end-to-end runs with the real models and ffmpeg: they print a digest of every output, so two builds can be compared pixel for pixel (`cargo test --release --test real_models -- --ignored --nocapture --test-threads=1`) |
+
+
+Live preview (progressive)
+--------------------------
+
+`POST /api/preview` streams newline-delimited JSON; each message is a better version of the same frame:
+
+1. `fake` — the source face squashed to 32×32, colour-matched inside a soft ellipse and pasted on the target
+   face. Needs only the detector/landmarker/recognizer, so it appears while the swapper is still loading.
+2. `fast` — the real swapper with the box mask only (skipped when it would equal `full`).
+3. `full` — exactly what a job would do (all processors and masks), at preview resolution.
+
+Detections and decoded images are cached per upload, so a slider tweak re-runs only the swap. The client cancels
+a stale request by aborting the fetch, and within the same subject (same files/processors/models) only a `full`
+result replaces what is on screen, so tweaking never flashes back to a rougher tier.
+
+
+Video
 -----
 
-Run the command:
+Targets can be videos (mp4, mov, mkv, avi, webm, …). Frames **stream** instead of being staged on disk:
 
 ```
-python facefusion.py [commands] [options]
-
-options:
-  -h, --help                                      show this help message and exit
-  -v, --version                                   show program's version number and exit
-
-commands:
-    run                                           run the program
-    headless-run                                  run the program in headless mode
-    batch-run                                     run the program in batch mode
-    force-download                                force automate downloads and exit
-    benchmark                                     benchmark the program
-    job-list                                      list jobs by status
-    job-create                                    create a drafted job
-    job-submit                                    submit a drafted job to become a queued job
-    job-submit-all                                submit all drafted jobs to become a queued jobs
-    job-delete                                    delete a drafted, queued, failed or completed job
-    job-delete-all                                delete all drafted, queued, failed and completed jobs
-    job-add-step                                  add a step to a drafted job
-    job-remix-step                                remix a previous step from a drafted job
-    job-insert-step                               insert a step to a drafted job
-    job-remove-step                               remove a step from a drafted job
-    job-run                                       run a queued job
-    job-run-all                                   run all queued jobs
-    job-retry                                     retry a failed job
-    job-retry-all                                 retry all failed jobs
+ffmpeg decode ─raw frames─▶ reader ─▶ N workers ─▶ in-order writer ─▶ ffmpeg encode ─▶ audio mux
 ```
 
+* Workers run `pipeline::process_frame` in parallel (`execution_thread_count`); the writer restores frame order and
+  feeds the encoder, so memory stays bounded and nothing is staged on disk. Progress shows `frame x/y · fps · eta`.
+* Trim (`trim_frame_start/end`), output scale / fps / encoder / preset / quality, audio encoder / quality / volume and
+  the reference frame for face selection are all settings. Audio is restored from the original (trimmed), or replaced
+  by an audio source.
+* Cancelling stops the workers, kills both ffmpeg processes and removes the partial file.
+* The UI plays the local file instantly, has a frame scrubber with trim / reference-frame buttons, and the live
+  preview works on any frame (`frame` in the preview request). The server probes uploads (`ffprobe`) before declaring
+  them complete.
+* Compiled CoreML models are cached, which took a 120-frame 240p swap from ~12 fps to ~37 fps and server start-up
+  from ~12 s to ~2 s on the development Mac.
 
-Documentation
--------------
+### Transparency
 
-Read the [documentation](https://docs.facefusion.io) for a deep dive.
+Only the `libvpx-vp9` encoder (WebM targets) stores an alpha channel. For it the pipeline hands ffmpeg `rgba` frames
+(the processors' mask becomes the alpha plane, `yuva420p` output); every other encoder gets `rgb24` and shows the
+background remover's fill colour instead. The source video's own alpha is not read. Check the result with
+`ffmpeg -c:v libvpx-vp9 -i out.webm -vf alphaextract …`: ffmpeg's native VP9 decoder ignores the alpha plane.
+
+
+Job manager
+-----------
+
+Persistent jobs with the folder layout `.jobs/{drafted,queued,completed,failed}/<id>.json` (override with
+`FACEFUSION_JOBS`). A job is a list of steps; each step keeps the settings, sources, target and an optional output path
+(a file, or a folder).
+
+* In the UI: create a draft, **Add current setup as step**, optionally **Insert before** / **Remix** (a new step that works
+  on an earlier step's result), **Submit**, **Run**. Failed jobs can be **Retry**'d; queued jobs are frozen.
+* Inputs are hard-linked (or copied) into `.jobs/files/<job>/` and results land in `.jobs/outputs/<job>/<step>.<ext>`,
+  so jobs and their results survive restarts. Steps that share an output file are joined (videos via ffmpeg concat) or the
+  last one wins (images).
+* Jobs run through the same FIFO worker as instant runs and benchmarks, so nothing competes for the GPU; they show up in
+  the queue with progress, ETA and a Cancel button.
+
+
+Benchmark
+---------
+
+Runs the *current* processors and options over the standard example clips (`.assets/examples`, downloaded on first use)
+at the chosen resolutions (240p – 2160p) for 1–10 cycles. It fixes the sources, skips landmark refinement and audio, and
+uses the `ultrafast` preset. **warm** does an untimed pass first; **cold** starts every timed pass from empty caches.
+Results (average / fastest / slowest run, frames, relative fps) fill in live in the UI.
+
+
+Lip syncer
+----------
+
+Add an audio file (wav, mp3, flac, m4a, ogg, opus) as a *source* next to a video target and pick `lip_syncer`.
+`audio.rs` does the vocal separation with the ONNX voice extractor, 48→16 kHz resampling, the mel spectrogram, and cuts
+one 80×16 frame per output frame. The STFT / iSTFT / resample / mel code follows scipy exactly and is tested against
+scipy fixtures (`tools/make_audio_fixtures.py`).
+
+
+Webcam
+------
+
+Open the **Webcam** panel, pick camera / resolution / fps / output and press Start (needs a source face when `face_swapper`
+is selected; works on `localhost` or https because browsers only hand out cameras there).
+
+* The browser owns the camera: your own picture is on screen the instant the camera opens and stays there while the
+  models load; processed frames replace it as soon as the first one arrives. Frames are cover-fitted to the chosen
+  resolution, sent as JPEG over `/api/webcam` (WebSocket) and come back processed.
+* Frames run on `execution_thread_count` workers with no frame queue: a frame that finds every worker busy is dropped.
+  The client additionally adapts how many frames it keeps in flight (parallel frames only help until they start queueing
+  behind one slow model), which kept the face enhancer at ~0.7 s latency instead of ~1.8 s.
+* Changing a processor, model or slider while streaming never stops the stream: the new configuration (models, source
+  identity) is prepared in the background and swapped in between two frames. The badge shows fps and latency.
+* `face_selector_mode` is forced to `one`. `expression_restorer` cannot stream and `lip_syncer` needs an audio source;
+  skipped processors are named in the panel.
+* **Output**: *In the browser*, or the processed stream also goes through ffmpeg: *UDP* (`udp://localhost:27000`, MPEG-TS,
+  2000 kbit/s) or *v4l2* (every device under `/sys/devices/virtual/video4linux`, Linux only). The browser view stays live in
+  those modes too. v4l2 has not been tested (it needs Linux).
+* Default resolution is 640×480.
+* Measured on the development Mac (CoreML): hyperswap_1a_256 at 640×480 sustains ~30 fps at ~60 ms; adding `face_enhancer`
+  (gfpgan_1.4) drops it to ~1.3 fps, which is the model's cost, not the transport's.
+
+
+Content analyser
+----------------
+
+Three NSFW models (`nsfw_1` detector, `nsfw_2`, `nsfw_3`) vote, and two of three block the target. Images are checked once
+before processing; videos are sampled once per second of video inside the trim range and blocked above 10 % flagged samples
+(one ffmpeg pass does the sampling, and it stops early once the verdict is certain); the webcam checks every `int(fps)`-th
+frame and ends the stream (the browser releases the camera). It applies to runs, stored jobs and benchmarks, not to the live
+preview. The models run on the CPU on macOS, where CoreML gives wrong scores for them. Verdicts are cached per file (cold
+benchmark passes clear them).
+
+`tools/content_scores.py` computes the raw scores independently with onnxruntime and OpenCV; on three SFW images the Rust
+scores match to ~0.1 % (`cargo test print_scores -- --ignored --nocapture`). The blocking paths were exercised by forcing every
+threshold to "flagged" (image and video jobs fail with no output, the webcam stops at its first sampled frame); no NSFW
+material was used.
+
+
+Dark landmark crops (CLAHE)
+---------------------------
+
+`2dfan4` / `peppa_wutz` crops whose mean lightness is below 30 (of 255) get CLAHE on the Lab lightness channel
+(`imgops::optimize_contrast`). The landmarkers expect BGR crops fed into an "RGB" Lab conversion, and that is reproduced.
+`clahe_u8` follows OpenCV's algorithm (tile padding, clip redistribution, `cvRound` ties-to-even, interpolation) and
+`rgb_to_lab8_exact` is OpenCV's fixed-point 8-bit conversion; both are tested against OpenCV output
+(`tools/make_clahe_fixtures.py`). Tile-aligned planes (the real 256×256 crops) match bit for bit; the full function matches
+within 1 level on a dark crop. Known small differences: padded (non-tile-aligned) planes differ in ~0.1 % of pixels by one
+level, and ~0.07 % of mid-bright colours are one L level off in the Lab conversion. Bright crops skip the Lab round trip.
+
+
+Detector angles and margins
+---------------------------
+
+`face_detector_angles` (0 / 90 / 180 / 270) makes the detector also look at the frame rotated by each angle; boxes and
+landmarks are rotated back, all candidates are merged and NMS runs with the threshold for that number of angles
+(`0.4` / `0.3` / `0.2` / `0.1`, always `0.1` for `many`). `face_detector_margin` (top, right, bottom, left, 0–100 → 0–50 % of
+that side) pads the frame with zeros before detection, which lets the detectors see faces cut off by the frame edge;
+coordinates are mapped back. Both are in the Face detector section of the UI, in stored jobs, the webcam and the preview.
+Checked on a photo rotated by 0/90/180/270° (yolo_face, score 0.8): with angle `[0]` only the upright face is found, with all
+four angles every rotation is found exactly once and the face centres equal the unrotated detections; margins moved the face
+centre by at most 1 px (`cargo test count_faces_by_angle -- --ignored --nocapture`, env `FF_IMAGE`, `FF_DETECTOR`,
+`FF_SCORE`, `FF_MARGIN`).
+
+
+Face tracker and `target_frame_amount`
+--------------------------------------
+
+With `face_tracker_score` above 0 (video targets, Face tracker section of the UI) the faces of the `target_frame_amount`
+frames on each side of a frame are linked into tracks by bounding-box overlap (`faces::track_faces`). A face the detector
+missed in the middle frame, but found before and after, is interpolated (`refill_faces`: geometry is averaged, identity comes
+from the nearer detection) before the faces are selected and filtered as usual. Images and the webcam are unaffected (they
+only ever have one frame).
+
+In the video pipeline a frame is rendered once the frames after it are detected (`video::Window`; workers alternate between
+detecting new frames and rendering ready ones, output stays strictly in order); with the tracker off that path is untouched.
+The preview reads the neighbours of the previewed frame and reuses its detection cache. Checked on a clip where the face was
+covered on isolated frames: a 1- and a 2-frame gap are fully bridged and a 3-frame gap only in its middle frame, which is what
+a window of five frames gives; without the tracker those frames stay untouched.
+
+Limits: neighbours are the neighbouring *processed* frames (they differ from the source's native frames when
+`output_video_fps` is below the source rate), and the first / last frames of a trim range do not see the frames just outside it.
+
+
+inswapper
+---------
+
+`inswapper` projects the source embedding through a 512×512 matrix stored as the last initializer of its ONNX graph.
+`onnx_init.rs` reads it straight from the file by seeking through the protobuf (no onnx dependency, the 550 MB model is
+never loaded into memory) and caches it; `cargo test inswapper_matrix -- --ignored` checks it against `onnx.load` values.
+
+
+Resampling
+----------
+
+The models were trained on OpenCV-resampled crops, so the exact interpolation matters, and `imgops.rs` reproduces it:
+
+* `warp_affine` and `resize` are plain bilinear with **no anti-aliasing** (OpenCV treats `warpAffine(..., INTER_AREA)` as
+  bilinear, so a face much larger than the model crop aliases exactly as OpenCV's would).
+* `resize_area` / `resize_area_u8` are `INTER_AREA` (fractional-weight area averaging), used for the colour match, the
+  expression restorer / face editor crops, the edtalk lip syncer and the age modifier output.
+* `resize_cubic` is `INTER_CUBIC` (a = −0.75), and `match_frame_color` rounds its working sizes to even numbers.
+
+`tools/make_resample_fixtures.py` writes OpenCV reference outputs for 50+ cases (crop warps at scales 1.0 to 0.15, paste-back
+warps, area / linear / cubic resizes, the whole colour match), and
+`FF_RESAMPLE_DIR=<dir> cargo test --release resample_parity -- --ignored --nocapture` prints the difference per case. Every
+case is within one grey level of OpenCV (the colour match within three) except `INTER_AREA` where one axis grows by a
+non-integer factor while the other shrinks, which OpenCV handles on a separate path and the app never requests.
+
+
+Testing
+-------
+
+```
+cargo test --release                  # unit tests, no models needed
+cargo test --release -- --ignored     # tests that need models in .assets/models (and, for some, env variables)
+```
+
+The reference fixtures under `tests/fixtures` and the resampling cases come from `tools/*.py` (numpy, scipy, OpenCV,
+onnxruntime; run with `python3 -I`). They are only needed to regenerate fixtures, never to build or run the app.
+
+Accelerators change numerics slightly: the same swap on CPU and on CoreML differs by ~44 dB PSNR on a large face, which is
+fp16 precision, not a bug. `FACEFUSION_PROVIDERS=cpu` pins everything to the CPU for exact comparisons.
+
+
+Releasing
+---------
+
+`.github/workflows/release.yml` builds and publishes everything. To cut a release, set `version` in `Cargo.toml`
+(`cargo build` updates `Cargo.lock`; commit both), then push a matching tag:
+
+```
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+The workflow refuses a tag that does not match `Cargo.toml`. It tests and packages every platform and accelerator family
+(see *Downloads*), builds the Debian packages, publishes the multi-architecture container image to GHCR, and only then creates
+the GitHub release with all files, `SHA256SUMS` and generated notes; a tag with a suffix (`v0.2.0-rc1`) is marked as a pre-release.
+*Actions → release → Run workflow* does the same builds without publishing a release and without pushing the image
+(the packages stay available as workflow artifacts), which is the way to check a change to the workflow itself.
+`tools/package.py <name>` makes one archive locally.
+
+
+License
+-------
+
+OpenRAIL-AS, see [LICENSE.md](LICENSE.md). This project builds on [FaceFusion](https://github.com/facefusion/facefusion) by
+Henry Ruhs; the models it downloads are published by that project.
