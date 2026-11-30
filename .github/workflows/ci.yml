@@ -7,12 +7,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ macos-15, ubuntu-latest, windows-latest ]
-        include:
-          # macOS 27 with Xcode 27 is new: it reports problems early but never fails the build.
-          - { os: xcode-27, experimental: true }
+        # xcode-27 is the macOS 27 arm64 image (macos-latest and macos-15 never got a runner).
+        os: [ xcode-27, ubuntu-latest, windows-latest ]
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.experimental == true }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -21,7 +18,12 @@ jobs:
         with:
           components: clippy, rustfmt
       - name: Set up FFmpeg
+        if: runner.os != 'macOS'
         uses: AnimMouse/setup-ffmpeg@v1
+      # The action downloads the macOS build from osxexperts.net, which has failed from the runners (wget exit 8).
+      - name: Set up FFmpeg (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ffmpeg
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
       # Formatting does not depend on the platform, so one runner is enough.
