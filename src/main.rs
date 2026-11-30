@@ -45,8 +45,8 @@ fn main() -> anyhow::Result<ExitCode> {
             // SAFETY: nothing else is running yet
             #[allow(unsafe_code)]
             unsafe {
-                std::env::set_var("ORT_MIGRAPHX_MODEL_CACHE_PATH", cache)
-            };
+                std::env::set_var("ORT_MIGRAPHX_MODEL_CACHE_PATH", cache);
+            }
         }
     }
     let runtime = tokio::runtime::Builder::new_multi_thread()

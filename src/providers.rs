@@ -132,18 +132,7 @@ fn nvidia_gpu_names() -> &'static [String] {
 
 /// The providers for one session, in order. `precision` only matters to CoreML (half precision models run as ML
 /// Programs on CPU+GPU). Caches (compiled CoreML models, TensorRT engines) live under `cache_dir`.
-// (without a device provider nothing reads the device, and a CPU-only build pushes nothing before the CPU)
-#[cfg_attr(
-    not(any(
-        feature = "cuda",
-        feature = "tensorrt",
-        feature = "rocm",
-        feature = "migraphx",
-        feature = "openvino",
-        feature = "directml"
-    )),
-    allow(unused_variables)
-)]
+// (a build without the providers that read an argument leaves it unused; a CPU-only build pushes nothing before the CPU)
 #[cfg_attr(
     not(any(
         feature = "cuda",
@@ -159,10 +148,24 @@ fn nvidia_gpu_names() -> &'static [String] {
 pub fn build(
     selected: &[ExecutionProvider],
     device_id: u32,
+    #[cfg_attr(
+        not(any(feature = "tensorrt", target_os = "macos")),
+        allow(unused_variables)
+    )]
     cache_dir: &Path,
-    precision: Precision,
+    #[cfg_attr(not(target_os = "macos"), allow(unused_variables))] precision: Precision,
 ) -> Vec<ep::ExecutionProviderDispatch> {
     let mut providers: Vec<ep::ExecutionProviderDispatch> = Vec::new();
+    #[cfg_attr(
+        not(any(
+            feature = "cuda",
+            feature = "tensorrt",
+            feature = "rocm",
+            feature = "migraphx",
+            feature = "directml"
+        )),
+        allow(unused_variables)
+    )]
     let device = device_id as i32;
     for provider in selected {
         match provider {
@@ -198,11 +201,11 @@ pub fn build(
             }
             #[cfg(feature = "rocm")]
             ExecutionProvider::Rocm => {
-                providers.push(ep::ROCm::default().with_device_id(device).build())
+                providers.push(ep::ROCm::default().with_device_id(device).build());
             }
             #[cfg(feature = "migraphx")]
             ExecutionProvider::Migraphx => {
-                providers.push(ep::MIGraphX::default().with_device_id(device).build())
+                providers.push(ep::MIGraphX::default().with_device_id(device).build());
             }
             #[cfg(target_os = "macos")]
             ExecutionProvider::Coreml => {
@@ -227,7 +230,7 @@ pub fn build(
             ),
             #[cfg(feature = "directml")]
             ExecutionProvider::Directml => {
-                providers.push(ep::DirectML::default().with_device_id(device).build())
+                providers.push(ep::DirectML::default().with_device_id(device).build());
             }
             _ => {}
         }

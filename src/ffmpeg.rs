@@ -132,7 +132,7 @@ pub struct Finished {
 }
 
 impl Process {
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     fn id(&self) -> u32 {
         self.child.id()
     }
