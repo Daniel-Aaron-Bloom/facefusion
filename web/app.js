@@ -517,9 +517,16 @@ $('#run').onclick = () => {
   });
 };
 
+$('#queue-clear').onclick = () => {
+  state.jobs = state.jobs.filter(j => ['queued', 'waiting_uploads', 'waiting_models', 'running'].includes(j.status)); renderQueue();
+  fetch('/api/jobs/clear', { method: 'POST' }).catch(() => {});
+};
+
 const STATUS = { queued: 'Queued', waiting_uploads: 'Uploading files', waiting_models: 'Waiting for models', running: 'Processing', done: 'Done', failed: 'Failed', cancelled: 'Cancelled' };
 function renderQueue() {
   const pct = n => Math.round(n * 100) + '%';
+  const finished = state.jobs.filter(j => !['queued', 'waiting_uploads', 'waiting_models', 'running'].includes(j.status));
+  $('#queue-clear').hidden = !finished.length;
   $('#queue').replaceChildren(...state.jobs.slice().reverse().map(j => {
     const waiting = j.status === 'waiting_models';
     const p = waiting ? (state.readiness?.progress ?? 0) : j.progress;
@@ -528,6 +535,14 @@ function renderQueue() {
     const right = el('span', {}, status);
     const title = el('span', { className: 't' }, ...(j.kind && j.kind !== 'run' ? [el('span', { className: 'kind', textContent: j.kind })] : []), el('span', { textContent: j.name || 'Job' }));
     const card = el('div', { className: 'job ' + j.status }, title, right);
+    if (!live) {
+      const dismiss = el('button', { className: 'dismiss', textContent: '×', title: 'Dismiss', 'aria-label': 'Dismiss' });
+      dismiss.onclick = () => {
+        state.jobs = state.jobs.filter(x => x !== j); renderQueue();
+        fetch(`/api/jobs/${j.id}`, { method: 'DELETE' }).catch(() => {});
+      };
+      right.append(' ', dismiss);
+    }
     if (live) {
       const cancel = el('button', { textContent: 'Cancel' });
       cancel.onclick = () => fetch(`/api/jobs/${j.id}/cancel`, { method: 'POST' });

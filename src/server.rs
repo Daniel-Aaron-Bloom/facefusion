@@ -126,6 +126,7 @@ pub fn router(app: Arc<AppState>) -> Router {
         .route("/api/preview", post(post_preview))
         .route("/api/webcam", get(webcam::socket))
         .route("/api/jobs", post(post_job))
+        .route("/api/jobs/{id}", delete(dismiss_job))
         .route("/api/jobs/{id}/cancel", post(cancel_job))
         .route("/api/jobs/clear", post(clear_jobs))
         .route("/api/stored-jobs", get(list_stored).post(create_stored))
@@ -341,6 +342,11 @@ async fn post_job(State(app): Shared, Json(req): Json<jobs::JobRequest>) -> Stat
 
 async fn cancel_job(State(app): Shared, Path(key): Path<WorkKey>) -> StatusCode {
     app.jobs.cancel(&key);
+    StatusCode::NO_CONTENT
+}
+
+async fn dismiss_job(State(app): Shared, Path(key): Path<WorkKey>) -> StatusCode {
+    app.jobs.dismiss(&key);
     StatusCode::NO_CONTENT
 }
 

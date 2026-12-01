@@ -309,6 +309,15 @@ impl Jobs {
         });
     }
 
+    /// Remove the finished card(s) for `key`; one still waiting or running stays (cancel it first).
+    pub fn dismiss(&self, key: &WorkKey) {
+        self.jobs.send_if_modified(|jobs| {
+            let before = jobs.len();
+            jobs.retain(|j| j.view.id != *key || !j.view.state.is_finished());
+            jobs.len() != before
+        });
+    }
+
     pub fn clear_finished(&self) {
         self.jobs
             .send_modify(|jobs| jobs.retain(|j| !j.view.state.is_finished()));
@@ -549,6 +558,19 @@ mod tests {
         assert_eq!(cards[0]["kind"], "job");
         assert_eq!(cards[0]["name"], "nightly");
         assert!(cards[0].get("work").is_none());
+    }
+
+    #[test]
+    fn dismissing_removes_a_finished_card_but_never_an_active_one() {
+        let (jobs, _queue) = Jobs::new();
+        let id: JobId = "a".parse().unwrap();
+        let key = WorkKey::Stored(id.clone());
+        jobs.submit_stored(&id);
+        jobs.dismiss(&key);
+        assert_eq!(jobs.subscribe().borrow().len(), 1, "still queued");
+        jobs.fail(&key, "boom".into());
+        jobs.dismiss(&key);
+        assert!(jobs.subscribe().borrow().is_empty());
     }
 
     #[test]
