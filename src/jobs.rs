@@ -452,7 +452,7 @@ async fn run_job(app: &Arc<AppState>, req: &JobRequest, cancel: CancellationToke
     let (settings, run_id, media) = (
         req.settings.clone(),
         FileName::from(&req.id),
-        Media::of(&target_name),
+        Media::of(&target_name).written_as(req.settings.output.format),
     );
     execute(app, &key, units, cancel, move |app, control| {
         let request = pipeline::RunRequest {

@@ -159,6 +159,66 @@ aside summary { align-items: center; gap: 8px; }
 button.reset { background: none; border: 0; color: var(--muted); cursor: pointer; font: inherit; font-size: 13px; line-height: 1; padding: 2px 5px; border-radius: 5px; }
 button.reset:hover:not(:disabled) { color: var(--accent-2); background: #ff8a3d1a; }
 button.reset:disabled { visibility: hidden; }
+.whose { margin-right: -2px; font-size: 11px; font-weight: 500; color: var(--muted); opacity: .6; }
+.switch { flex: none; position: relative; width: 28px; height: 16px; padding: 0; border: 1px solid var(--line); border-radius: 99px; background: #0b0d10; cursor: pointer; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); transition: transform .15s, background .15s; }
+.switch[aria-checked=true] { border-color: var(--accent-2); background: #ff8a3d33; }
+.switch[aria-checked=true]::after { transform: translateX(12px); background: var(--accent-2); }
 button.reset.box { font-size: 11.5px; border: 1px solid var(--line); padding: 2px 8px; }
 .panel button.reset { background: none; border: 0; padding: 2px 5px; font-size: 13px; }
 .panel button.reset:hover:not(:disabled) { border: 0; color: var(--accent-2); }
+
+.faces-group { display: grid; gap: 8px; }
+.faces-group h4 { margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.crop { border-radius: 6px; background-repeat: no-repeat; background-color: #000; flex: none; }
+.crop.empty { width: 36px; height: 36px; background: #0f1114; }
+/* the faces of the target, over the picture on the stage */
+.stage-faces { position: absolute; pointer-events: none; }
+.stage-faces .face-box { position: absolute; padding: 0; box-sizing: border-box; border: 2px solid var(--c, #fff); border-radius: 4px; background: transparent; pointer-events: auto; }
+.stage-faces .face-box[role=button] { cursor: pointer; }
+.stage-faces .face-box[role=button]:hover { box-shadow: 0 0 0 2px #fff9; background: #ffffff26; }
+.stage-faces .face-box:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.face-box.auto { border-style: dashed; }
+.face-box.painted { border-width: 2px; }
+.face-box.sel { border-width: 4px; box-shadow: 0 0 0 2px #0008; }
+.face-box.filtered { opacity: .4; border-style: dotted; border-color: var(--muted); }
+.face-box.filtered .tag { display: none; }
+.face-box.off { opacity: .55; border-style: dotted; }
+.face-box .tag { position: absolute; left: -2px; top: -2px; padding: 2px 6px; border-radius: 3px 0 4px 0; background: var(--c, #fff); color: #111; font-size: 11px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.face-box .tag:empty { display: none; }
+.face-box .x { position: absolute; right: -2px; top: -2px; width: 18px; height: 18px; padding: 0; border-radius: 50%; line-height: 1; font-size: 12px; background: #000c; border: 1px solid #fff8; color: #fff; cursor: pointer; }
+.face-box .x:hover { background: #c0392b; }
+/* under a source image: its faces, each with the source face it is part of */
+.thumb-cell { display: grid; gap: 4px; align-content: start; }
+.face-row { display: flex; flex-wrap: wrap; gap: 4px; max-width: 160px; }
+.face-row:empty { display: none; }
+.face-pick { display: grid; gap: 2px; justify-items: center; padding: 3px; border: 2px solid var(--c, var(--line)); border-radius: 8px; background: var(--panel-2); cursor: default; }
+.face-pick.off { opacity: .75; border-style: dashed; }
+.face-pick select { width: 64px; padding: 1px 2px; font-size: 11px; }
+/* the face groups of the sidebar: the default, and each face clicked in the target */
+.face-groups { display: flex; flex-wrap: wrap; gap: 8px; }
+.group-chip { position: relative; display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border: 2px solid var(--c, var(--line)); border-radius: 10px; background: var(--panel-2); cursor: pointer; }
+.group-chip.default { padding: 8px 12px; }
+.group-chip b { color: var(--c, var(--text)); font-size: 14px; }
+.group-chip small { color: var(--muted); font-size: 11px; }
+.group-chip.on { background: var(--c); }
+.group-chip.on b, .group-chip.on small { color: #111; }
+.group-chip .x { position: absolute; top: -8px; right: -8px; width: 18px; height: 18px; padding: 0; border-radius: 50%; line-height: 1; font-size: 12px; background: #000c; border: 1px solid var(--line); color: var(--text); cursor: pointer; }
+/* a section a face group chooses for itself, or follows the defaults in */
+.fields.following { opacity: .5; }
+details.shared .fields { opacity: .35; filter: grayscale(1); cursor: not-allowed; }
+details.shared summary .title { opacity: .45; margin-right: 0; }
+.unavailable { margin-right: auto; font-size: 12px; font-weight: 500; color: var(--muted); cursor: help; }
+/* the face swapper's source face: the source faces as thumbnails */
+.source-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.source-opt { display: grid; gap: 2px; justify-items: center; padding: 3px; min-width: 50px; border: 2px solid var(--c, var(--line)); border-radius: 8px; background: var(--panel-2); color: var(--text); cursor: pointer; font: inherit; }
+.source-opt b { color: var(--c, var(--text)); font-size: 12px; }
+.source-opt .turns { display: grid; place-items: center; width: 44px; height: 44px; color: var(--muted); }
+.source-opt .turns svg { display: block; }
+.source-opt:hover { background: #ffffff14; }
+.source-opt.on { background: var(--c); }
+.source-opt.on b, .source-opt.on .turns { color: #111; }
+.pool { display: grid; gap: 8px; }
+.pool-field { display: grid; grid-template-columns: 8em minmax(0, 1fr) auto auto; align-items: center; gap: 10px; font-size: 12.5px; }
+.pool-field span { color: var(--muted); }
+.pool-field select, .pool-field input[type=range] { min-width: 0; }

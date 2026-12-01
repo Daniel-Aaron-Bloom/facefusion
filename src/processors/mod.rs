@@ -25,6 +25,7 @@ use crate::{
         ColorizerKind, DebuggerItem, ExpressionArea, LipSyncerKind, Margin, MaskArea, MaskType,
         Processor, RemoverKind, Rgba, Size, Template,
     },
+    pipeline::Source,
     registry::{Registry, Unit},
     settings::Settings,
     unit_id::UnitId,
@@ -35,13 +36,16 @@ pub struct Ctx<'a> {
     pub engine: &'a Engine,
     pub registry: &'a Registry,
     pub s: &'a Settings,
-    /// The identity being swapped in, and the picture it came from.
-    pub source_face: Option<&'a Face>,
-    pub source_frame: Option<&'a Img>,
+    /// The faces that can be swapped in.
+    pub source: &'a Source,
     /// The untouched target frame the faces were detected on.
     pub orig: &'a Img,
     /// Selected faces, in `orig` coordinates.
     pub faces: &'a [Face],
+    /// The faces the face swapper swaps, which are `faces` unless target faces were picked.
+    pub swap_faces: &'a [Face],
+    /// The source face (an index into `source.identities`) each of `swap_faces` takes; `None`: the face is left alone.
+    pub cast: &'a [Option<usize>],
     /// Mel frame (80×16) of the voice for this video frame; `None` means silence.
     pub voice: Option<&'a [f32]>,
     /// True once the user gave up on this run (checked between faces).
@@ -63,11 +67,20 @@ impl Ctx<'_> {
 
     /// Faces scaled to the current working frame (`vision`'s `scale_face`).
     pub fn faces_for(&self, frame: &Img) -> Vec<Face> {
+        self.scaled(self.faces, frame)
+    }
+
+    /// The faces to swap, scaled to the current working frame.
+    pub fn swap_faces_for(&self, frame: &Img) -> Vec<Face> {
+        self.scaled(self.swap_faces, frame)
+    }
+
+    fn scaled(&self, faces: &[Face], frame: &Img) -> Vec<Face> {
         let (kx, ky) = (
             frame.w as f64 / self.orig.w as f64,
             frame.h as f64 / self.orig.h as f64,
         );
-        self.faces.iter().map(|f| scale_face(f, kx, ky)).collect()
+        faces.iter().map(|f| scale_face(f, kx, ky)).collect()
     }
 
     /// Box mask, plus the occluder when enabled — what the enhancer/editor/age/expression processors use.

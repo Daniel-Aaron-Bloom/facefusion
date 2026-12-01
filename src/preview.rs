@@ -18,8 +18,8 @@ use crate::{
     error::{CancellationToken, Cancelled, RunError},
     faces::{self, Face, matrix_by_landmark_5, warp_face_by_landmark_5},
     imgops::{Img, Mask},
-    options::{FaceSelectorMode, MaskType, Processor, Size, Template},
-    pipeline::{self, FrameJob, Source},
+    options::{MaskType, Processor, Size, Template},
+    pipeline::{self, FrameJob, Selection, Source},
     processors::Frame,
     settings::{FaceKey, Settings},
     swapper,
@@ -35,6 +35,9 @@ use std::{
     time::Instant,
 };
 use tokio::sync::mpsc;
+
+mod inspect;
+pub use inspect::{Report, Request as FacesRequest, inspect};
 
 /// Longest side of the frames previews work on.
 const PREVIEW_DIM: usize = 1024;
@@ -191,6 +194,8 @@ struct Prepared {
     source: Arc<Source>,
     detected: Arc<[Face]>,
     reference: Option<Arc<[Face]>>,
+    /// The faces the picked target faces stand for.
+    targets: Arc<[Vec<Face>]>,
 }
 
 impl Prepared {
@@ -206,6 +211,7 @@ impl Prepared {
             orig,
             detected: self.detected.to_vec(),
             reference: self.reference.as_deref(),
+            targets: &self.targets,
             voice,
         }
     }
@@ -423,6 +429,92 @@ fn face_ellipse_mask(size: usize) -> Mask {
     m
 }
 
+/// What a request points at, once everything has arrived.
+struct Uploads {
+    /// The face images among the sources.
+    sources: Vec<(ClientId, PathBuf)>,
+    /// An audio file among the sources drives the lip syncer; everything else is a face image.
+    audio: Option<PathBuf>,
+    target: PathBuf,
+}
+
+/// The face images among the sources once they are uploaded, and the audio file among them, if any: it drives the lip
+/// syncer; everything else is a face image.
+async fn wait_for_sources(
+    app: &AppState,
+    source_ids: &[ClientId],
+) -> Result<(Vec<(ClientId, PathBuf)>, Option<PathBuf>)> {
+    let mut sources = Vec::new();
+    for id in source_ids {
+        sources.push((id.clone(), app.uploads.wait(id).await?.path));
+    }
+    let is_audio = |path: &Path| crate::audio::is_audio_name(path);
+    let audio = sources
+        .iter()
+        .find(|(_, p)| is_audio(p))
+        .map(|(_, p)| p.clone());
+    sources.retain(|(_, p)| !is_audio(p));
+    Ok((sources, audio))
+}
+
+async fn wait_for_uploads(
+    app: &AppState,
+    source_ids: &[ClientId],
+    target_id: &ClientId,
+) -> Result<Uploads> {
+    let (sources, audio) = wait_for_sources(app, source_ids).await?;
+    let target = app.uploads.wait(target_id).await?.path;
+    Ok(Uploads {
+        sources,
+        audio,
+        target,
+    })
+}
+
+/// Decode the source images, off the async threads.
+async fn decode_sources(
+    app: &Arc<AppState>,
+    sources: &[(ClientId, PathBuf)],
+) -> Result<Vec<(ClientId, Decoded)>> {
+    let (app, sources) = (app.clone(), sources.to_vec());
+    tokio::task::spawn_blocking(move || {
+        sources
+            .iter()
+            .map(|(id, p)| Ok((id.clone(), load_image(&app, id, p, SOURCE_DIM)?)))
+            .collect()
+    })
+    .await?
+}
+
+/// Decode the previewed frame and the source images once, off the async threads.
+async fn decode(
+    app: &Arc<AppState>,
+    target_id: &ClientId,
+    frame: u64,
+    uploads: &Uploads,
+) -> Result<(Decoded, Vec<(ClientId, Decoded)>)> {
+    let (app2, id, path) = (app.clone(), target_id.clone(), uploads.target.clone());
+    let target = tokio::task::spawn_blocking(move || {
+        if Media::of(&path).is_video() {
+            load_video_frame(&app2, &id, &path, frame, PREVIEW_DIM)
+        } else {
+            load_image(&app2, &id, &path, PREVIEW_DIM)
+        }
+    })
+    .await??;
+    Ok((target, decode_sources(app, &uploads.sources).await?))
+}
+
+/// Finds the faces of a source image, once per picture and detection settings.
+fn detect_source_faces(
+    app: &AppState,
+    settings: &Settings,
+    id: &ClientId,
+    img: &Img,
+) -> Result<Vec<Face>> {
+    Ok(cached_faces(app, &PictureKey::upload(id), SOURCE_DIM, img, settings)?.to_vec())
+}
+
 /// A preview run for one request. Everything blocking is pushed to `spawn_blocking`.
 pub async fn run(app: Arc<AppState>, req: Request, tx: Tx) {
     // The blocking work stops when this function ends, whether it finished or the client went away.
@@ -465,18 +557,33 @@ impl Inputs {
         Media::of(&self.target_path).is_video()
     }
 
-    /// Source identity and target detections, cached across requests.
-    fn prepare(&self) -> Result<Prepared> {
-        let s = &self.settings;
-        let sources: Vec<(ClientId, Arc<Img>)> = self
-            .sources
+    /// The source images, as the faces in them are looked for.
+    fn source_images(&self) -> Vec<(ClientId, Arc<Img>)> {
+        self.sources
             .iter()
             .map(|(id, decoded)| (id.clone(), decoded.img.clone()))
-            .collect();
-        let detect = |id: &ClientId, img: &Img| {
-            Ok(cached_faces(&self.app, &PictureKey::upload(id), SOURCE_DIM, img, s)?.to_vec())
-        };
-        let source = pipeline::detect_source(detect, s, &sources, &self.cancel)?;
+            .collect()
+    }
+
+    /// Finds the faces of a source image, once per picture and detection settings.
+    fn detect_source_faces(&self, id: &ClientId, img: &Img) -> Result<Vec<Face>> {
+        detect_source_faces(&self.app, &self.settings, id, img)
+    }
+
+    /// Source identity and target detections, cached across requests.
+    fn prepare(&self) -> Result<Prepared> {
+        let source = pipeline::detect_source(
+            |id, img| self.detect_source_faces(id, img),
+            &self.settings,
+            &self.source_images(),
+            &self.cancel,
+        )?;
+        self.find_target_faces(source)
+    }
+
+    /// The faces of the previewed frame (and of the video's reference frame), found as `source` needs them.
+    fn find_target_faces(&self, source: Source) -> Result<Prepared> {
+        let s = &self.settings;
         let (id, frame, is_video) = (&self.target_id, self.frame, self.is_video());
         let tracked =
             is_video && s.selector.tracker_score.get() > 0.0 && s.selector.target_frame_amount > 0;
@@ -494,44 +601,72 @@ impl Inputs {
         };
         // Reference selection on a video compares against faces from the chosen reference frame.
         let reference = if is_video
-            && s.needs_faces()
-            && s.selector.mode == FaceSelectorMode::Reference
+            && s.needs_reference_frame(source.identities.len())
             && u64::from(s.selector.reference_frame_number) != frame
         {
-            let n = u64::from(s.selector.reference_frame_number);
-            let img = load_video_frame(&self.app, id, &self.target_path, n, PREVIEW_DIM)?;
-            Some(cached_faces(
-                &self.app,
-                &PictureKey::frame(id, n),
-                PREVIEW_DIM,
-                &img.img,
-                s,
-            )?)
+            Some(
+                self.faces_at(u64::from(s.selector.reference_frame_number))?
+                    .0,
+            )
         } else {
             None
+        };
+        let targets: Arc<[Vec<Face>]> = if s.needs_faces() {
+            pipeline::resolve_targets(&s.source.targets, |n| self.faces_at(n))?.into()
+        } else {
+            Arc::from([])
         };
         Ok(Prepared {
             source: Arc::new(source),
             detected,
             reference,
+            targets,
         })
     }
 
-    /// The fake tier: every selected face replaced by a low-resolution copy of the source face.
+    /// The faces of a frame of the target (the picture itself, for an image), and the size of the picture they were
+    /// found in.
+    fn faces_at(&self, frame: u64) -> Result<(Arc<[Face]>, Size)> {
+        let (id, s) = (&self.target_id, &self.settings);
+        let size = |img: &Img| Size::new(img.w, img.h);
+        if !self.is_video() {
+            let found = cached_faces(
+                &self.app,
+                &PictureKey::upload(id),
+                PREVIEW_DIM,
+                &self.target.img,
+                s,
+            )?;
+            return Ok((found, size(&self.target.img)));
+        }
+        let decoded = if frame == self.frame {
+            self.target.clone()
+        } else {
+            load_video_frame(&self.app, id, &self.target_path, frame, PREVIEW_DIM)?
+        };
+        let found = cached_faces(
+            &self.app,
+            &PictureKey::frame(id, frame),
+            PREVIEW_DIM,
+            &decoded.img,
+            s,
+        )?;
+        Ok((found, size(&decoded.img)))
+    }
+
+    /// The fake tier: every selected face replaced by a low-resolution copy of the source face it takes.
     fn fake(&self, prepared: &Prepared) -> Frame {
         let mut img = (*self.target.img).clone();
-        let selected = faces::select_faces(
+        let selection = Selection::of(
+            &self.settings,
+            &prepared.source,
             prepared.detected.to_vec(),
             prepared.reference.as_deref(),
-            prepared.source.face.as_ref(),
-            &self.settings.selector,
+            &prepared.targets,
         );
-        if let (Some(face), Some(source_frame)) = (
-            prepared.source.face.as_ref(),
-            prepared.source.frame.as_deref(),
-        ) {
-            for target in &selected {
-                fake_swap(face, source_frame, target, &mut img);
+        for (target, taken) in selection.swap_faces.iter().zip(&selection.cast) {
+            if let Some(identity) = taken.and_then(|i| prepared.source.identities.get(i)) {
+                fake_swap(&identity.face, &identity.frame, target, &mut img);
             }
         }
         Frame {
@@ -664,18 +799,7 @@ async fn run_inner(
     let swaps = s.has(Processor::FaceSwapper);
 
     stage.status(Status::WaitingForUploads).await;
-    let mut uploaded = Vec::new();
-    for id in &req.source_ids {
-        uploaded.push((id.clone(), app.uploads.wait(id).await?.path));
-    }
-    let target_path = app.uploads.wait(&req.target_id).await?.path;
-    // An audio file among the sources drives the lip syncer; everything else is a face image.
-    let is_audio = |path: &Path| crate::audio::is_audio_name(path);
-    let audio = uploaded
-        .iter()
-        .find(|(_, p)| is_audio(p))
-        .map(|(_, p)| p.clone());
-    uploaded.retain(|(_, p)| !is_audio(p));
+    let uploads = wait_for_uploads(app, &req.source_ids, &req.target_id).await?;
 
     // Which tiers apply to these settings?
     let mut fast = s.clone();
@@ -689,40 +813,18 @@ async fn run_inner(
             || s.mask.types.iter().any(|t| *t != MaskType::Box)
             || s.face_swapper.pixel_boost != fast.face_swapper.pixel_boost);
 
-    // Decode once, off the async threads.
-    let decode = {
-        let (app, id, path, frame, uploaded) = (
-            app.clone(),
-            req.target_id.clone(),
-            target_path.clone(),
-            req.frame,
-            uploaded.clone(),
-        );
-        move || -> Result<_> {
-            let target = if Media::of(&path).is_video() {
-                load_video_frame(&app, &id, &path, frame, PREVIEW_DIM)?
-            } else {
-                load_image(&app, &id, &path, PREVIEW_DIM)?
-            };
-            let sources = uploaded
-                .iter()
-                .map(|(id, p)| Ok((id.clone(), load_image(&app, id, p, SOURCE_DIM)?)))
-                .collect::<Result<Vec<_>>>()?;
-            Ok((target, sources))
-        }
-    };
-    let (target, sources) = tokio::task::spawn_blocking(decode).await??;
+    let (target, sources) = decode(app, &req.target_id, req.frame, &uploads).await?;
 
     let has_faces = s.needs_faces();
     let inputs = Arc::new(Inputs {
         app: app.clone(),
         settings: s.clone(),
         target_id: req.target_id,
-        target_path,
+        target_path: uploads.target,
         target,
         frame: req.frame,
         sources,
-        audio,
+        audio: uploads.audio,
         cancel: cancel.clone(),
     });
 

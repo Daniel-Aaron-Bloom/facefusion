@@ -172,10 +172,45 @@ string_enum! {
 }
 
 string_enum! {
+    /// The file format a result can be written in: a still image format for an image target, a container for a video.
+    pub enum OutputFormat {
+        Png = "png",
+        Jpg = "jpg",
+        Webp = "webp",
+        Bmp = "bmp",
+        Avi = "avi",
+        M4v = "m4v",
+        Mkv = "mkv",
+        Mov = "mov",
+        Mp4 = "mp4",
+        Mpeg = "mpeg",
+        Mxf = "mxf",
+        Webm = "webm",
+        Wmv = "wmv",
+    }
+}
+
+string_enum! {
     pub enum FaceSelectorMode {
         Many = "many",
         One = "one",
         Reference = "reference",
+        /// No face but the target faces that were picked (`source_face_targets`).
+        Picked = "picked",
+    }
+}
+
+string_enum! {
+    /// What the source images are turned into: the faces that can be swapped in.
+    pub enum SourceFaceMode {
+        /// Every image's largest face, averaged into one identity (several photos of one person).
+        Blend = "blend",
+        /// Every image's largest face is an identity of its own.
+        PerImage = "per-image",
+        /// Every face of every image is an identity.
+        All = "all",
+        /// Only the faces listed in `source_face_picks`, in that order.
+        Picked = "picked",
     }
 }
 

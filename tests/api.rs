@@ -76,10 +76,37 @@ async fn settings_are_checked_where_they_enter() {
         r#"{"video_memory_strategy":"greedy"}"#,
         r#"{"face_swapper_model":"no_such_model"}"#,
         r#"{"face_enhancer_model":"hyperswap_1a_256"}"#,
+        r#"{"source_face_mode":"some"}"#,
+        r#"{"output_format":"gif"}"#,
+        r#"{"source_face_targets":[{"samples":[],"overrides":{"output_format":"png"}}]}"#, // not a face's to choose
+        r#"{"source_face_targets":[{"samples":[],"overrides":{"face_editor_mouth_smile":5}}]}"#,
+        r#"{"source_face_picks":[[{"image":-1,"face":0}]]}"#,
+        r#"{"source_face_picks":[{"image":0,"face":0}]}"#, // a face is not a source face: a group of them is
+        r#"{"source_face_assignments":[{"source":0}]}"#,
+        r#"{"source_face_targets":[{"samples":[{"frame":0,"bbox":[0,0,1]}]}]}"#,
+        r#"{"source_face_rest":-1}"#,
     ] {
         assert_eq!(
             call(json("PUT", "/api/settings", bad)).await.0,
             StatusCode::UNPROCESSABLE_ENTITY,
+            "{bad}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn the_faces_of_a_request_are_looked_at_only_if_the_request_is_sound() {
+    // (a sound request would wait for uploads and download the face models, so only rejections are exercised here)
+    for bad in [
+        r#"{"settings":{}}"#,                                       // no sources
+        r#"{"source_ids":["../a"],"target_id":"b","settings":{}}"#, // an id that is no file name
+        r#"{"source_ids":["a"],"target_id":"b","settings":{"source_face_mode":"some"}}"#,
+    ] {
+        assert!(
+            call(json("POST", "/api/faces", bad))
+                .await
+                .0
+                .is_client_error(),
             "{bad}"
         );
     }

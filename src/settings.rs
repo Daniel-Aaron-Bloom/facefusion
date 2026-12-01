@@ -5,12 +5,13 @@ use crate::{
         Angle, AudioEncoder, Choice, DebuggerItem, DetectorModel, DownloadProvider, Ensemble,
         ExecutionProvider, ExpressionArea, FaceSelectorMode, FaceSelectorOrder, Gender,
         LandmarkerModel, Margin, MaskArea, MaskRegion, MaskType, Module, OccluderModel,
-        ParserModel, Processor, Race, Rgba, Size, VideoEncoder, VideoMemoryStrategy, VideoPreset,
+        OutputFormat, ParserModel, Processor, Race, Rgba, Size, SourceFaceMode, VideoEncoder,
+        VideoMemoryStrategy, VideoPreset,
     },
     unit_id::UnitId,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// One processor's options. The fields keep their long names on the wire (`face_editor_mouth_smile`, flat next to every
 /// other option, as the UI and stored jobs have always had them); in the program they are `settings.face_editor.mouth_smile`.
@@ -96,9 +97,151 @@ impl FaceSelectorSettings {
     }
 }
 
+/// One face of the source images: the `face`th from the left in the `image`th face image (both counted from 0).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SourcePick {
+    pub image: usize,
+    pub face: usize,
+}
+
+/// A place in the target where a face was clicked: a rectangle (fractions of the picture, left, top, right, bottom) of a
+/// frame (0 for an image).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TargetSample {
+    #[serde(default)]
+    pub frame: u64,
+    pub bbox: [f32; 4],
+}
+
+/// The settings a painted face may choose for itself: those of the processors that work on faces, and the mask they
+/// are pasted back with. (A frame-wide processor, the detector, the output and the rest are the same for every face.)
+const OVERRIDABLE: &[&str] = &[
+    "processors",
+    "age_modifier_",
+    "deep_swapper_",
+    "expression_restorer_",
+    "face_debugger_",
+    "face_editor_",
+    "face_enhancer_",
+    "face_swapper_",
+    "face_occluder_",
+    "face_parser_",
+    "face_mask_",
+    "lip_syncer_",
+];
+
+/// A face of the target the user painted (a "face group" in the UI): the places it was clicked (one, or several of the
+/// same face in different frames, which makes it easier to know again) and the settings it takes in place of the
+/// defaults: a map of setting names (as on the wire) to their values.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct TargetPick {
+    pub samples: Vec<TargetSample>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub overrides: BTreeMap<String, serde_json::Value>,
+}
+
+impl TargetPick {
+    pub fn new(samples: Vec<TargetSample>) -> Self {
+        Self {
+            samples,
+            overrides: BTreeMap::new(),
+        }
+    }
+
+    /// How many faces of one frame this can be: as many as were clicked in a single frame (a person and their reflection
+    /// are clicked twice in one picture), and at least one.
+    pub fn per_frame(&self) -> usize {
+        let mut frames: BTreeMap<u64, usize> = BTreeMap::new();
+        for sample in &self.samples {
+            *frames.entry(sample.frame).or_default() += 1;
+        }
+        frames.into_values().max().unwrap_or(1)
+    }
+
+    /// The processors this face chose, if it did.
+    pub fn processors(&self) -> Option<Vec<Processor>> {
+        let list = self.overrides.get("processors")?.as_array()?;
+        Some(
+            list.iter()
+                .filter_map(|p| p.as_str()?.parse().ok())
+                .filter(|p: &Processor| p.needs_faces())
+                .collect(),
+        )
+    }
+}
+
+impl<'de> Deserialize<'de> for TargetPick {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        struct Raw {
+            samples: Vec<TargetSample>,
+            #[serde(default)]
+            overrides: BTreeMap<String, serde_json::Value>,
+        }
+        let Raw { samples, overrides } = Raw::deserialize(deserializer)?;
+        // what a face chooses must be something a face can choose, and something the settings accept
+        let known = serde_json::to_value(Settings::default()).map_err(serde::de::Error::custom)?;
+        for key in overrides.keys() {
+            if !OVERRIDABLE.iter().any(|prefix| key.starts_with(prefix)) || known.get(key).is_none()
+            {
+                return Err(serde::de::Error::custom(format!(
+                    "`{key}` is not a setting a face can choose for itself"
+                )));
+            }
+        }
+        let pick = Self { samples, overrides };
+        Settings::default()
+            .with_overrides(&pick.overrides)
+            .map_err(serde::de::Error::custom)?;
+        Ok(pick)
+    }
+}
+
+/// Which source face a picked target face takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FaceAssignment {
+    /// The target face: its place in `source_face_targets`, or, while none are picked, its number among the faces the
+    /// face selector considers in the reference picture (in its order).
+    pub face: usize,
+    /// The source face (counted from 0 in the order they are listed), or none to leave the target face alone.
+    #[serde(default)]
+    pub source: Option<usize>,
+}
+
+group! {
+    /// Which faces the source images give, and which of them goes on which target face.
+    pub SourceSettings {
+        mode: SourceFaceMode = SourceFaceMode::Blend => "source_face_mode",
+        /// The source faces when `mode` is `picked`: each is a group of faces (of one person, in as many pictures)
+        /// whose identities are averaged. A group with no face in it (the image was replaced) is skipped.
+        picks: Vec<Vec<SourcePick>> = Vec::new() => "source_face_picks",
+        /// The target faces ("painted" in the UI) the face swapper works on, besides the faces the face selector
+        /// processes. While there are none, the faces the selector processes are numbered in its order, and face *n*
+        /// takes source face *n* (starting over when there are fewer source faces than faces). Once there are, a
+        /// painted face takes the source face it is assigned and a face the selector processes takes `rest`.
+        targets: Vec<TargetPick> = Vec::new() => "source_face_targets",
+        /// Overrides of the default.
+        assignments: Vec<FaceAssignment> = Vec::new() => "source_face_assignments",
+        /// The source face that takes every face the face selector processes that was not painted (or, with no
+        /// painted faces, every face). Without it, those faces take turns while nothing is painted and are left alone
+        /// once something is.
+        rest: Option<usize> = None => "source_face_rest",
+    }
+}
+
+impl SourceSettings {
+    /// Whether target faces are told apart at all: with one source face and nothing said about the target faces, every
+    /// face takes it.
+    pub fn casts(&self, identities: usize) -> bool {
+        identities > 1 || !self.targets.is_empty() || !self.assignments.is_empty()
+    }
+}
+
 group! {
     /// What the result is written as: still image, video and sound, and which part of a video.
     pub OutputSettings {
+        /// The format a result is written in; none: the target's own.
+        format: Option<OutputFormat> = None => "output_format",
         image_quality: Percent = Percent::of(80) => "output_image_quality",
         image_scale: Scale = Scale::of(1.0) => "output_image_scale",
         trim_start: Option<u32> = None => "trim_frame_start",
@@ -245,6 +388,8 @@ pub struct Settings {
     #[serde(flatten)]
     pub selector: FaceSelectorSettings,
     #[serde(flatten)]
+    pub source: SourceSettings,
+    #[serde(flatten)]
     pub mask: MaskSettings,
     #[serde(flatten)]
     pub age_modifier: AgeModifierSettings,
@@ -283,6 +428,7 @@ impl Default for Settings {
             processors: vec![Processor::FaceSwapper],
             detector: FaceDetectorSettings::default(),
             selector: FaceSelectorSettings::default(),
+            source: SourceSettings::default(),
             mask: MaskSettings::default(),
             age_modifier: AgeModifierSettings::default(),
             background_remover: BackgroundRemoverSettings::default(),
@@ -318,17 +464,67 @@ pub struct FaceKey {
 }
 
 impl Settings {
+    /// Whether some face is processed by `processor`: the default's processors, or those painted faces chose for
+    /// themselves.
     pub fn has(&self, processor: Processor) -> bool {
         self.processors.contains(&processor)
+            || self
+                .source
+                .targets
+                .iter()
+                .filter_map(TargetPick::processors)
+                .any(|list| list.contains(&processor))
     }
 
     pub fn needs_faces(&self) -> bool {
-        self.processors.iter().any(|p| p.needs_faces())
+        Processor::ALL
+            .iter()
+            .any(|p| p.needs_faces() && self.has(*p))
+    }
+
+    /// These settings with some of them replaced, by name as on the wire.
+    pub fn with_overrides(
+        &self,
+        overrides: &BTreeMap<String, serde_json::Value>,
+    ) -> Result<Self, serde_json::Error> {
+        let mut json = serde_json::to_value(self)?;
+        if let Some(object) = json.as_object_mut() {
+            object.extend(overrides.iter().map(|(k, v)| (k.clone(), v.clone())));
+        }
+        serde_json::from_value(json)
+    }
+
+    /// The settings each painted face is processed with: these, with what the face chose for itself. They have no
+    /// painted faces of their own, and only the processors that work on faces (the others run once, for the frame).
+    pub fn group_settings(&self) -> Vec<Self> {
+        self.source
+            .targets
+            .iter()
+            .map(|pick| {
+                let mut s = self
+                    .with_overrides(&pick.overrides)
+                    .unwrap_or_else(|_| self.clone());
+                s.source.targets.clear();
+                s.processors.retain(|p| p.needs_faces());
+                s
+            })
+            .collect()
     }
 
     /// The fairface classifier is only worth running when something reads age/gender/race.
     pub fn needs_classifier(&self) -> bool {
         self.has(Processor::AgeModifier) || self.selector.filters_by_attributes()
+    }
+
+    /// Whether the faces of a reference picture are needed besides those of the frame: to follow one face
+    /// (`reference` mode), or to keep each target face with its own source face from frame to frame (unless the
+    /// target faces were picked, which say what the faces look like).
+    pub fn needs_reference_frame(&self, identities: usize) -> bool {
+        self.needs_faces()
+            && (self.selector.mode == FaceSelectorMode::Reference
+                || (self.has(Processor::FaceSwapper)
+                    && self.source.targets.is_empty()
+                    && self.source.casts(identities)))
     }
 
     /// Detector, landmarkers, recognizer (and classifier): what any face work needs, and all a fake preview needs.
@@ -380,8 +576,20 @@ impl Settings {
         units
     }
 
-    /// Every model unit these settings need, mirroring each module's `collect_model_downloads`/`pre_check`.
+    /// Every model unit these settings need, mirroring each module's `collect_model_downloads`/`pre_check`; the faces
+    /// that chose their own settings may need models of their own.
     pub fn required_units(&self) -> Vec<UnitId> {
+        let mut units = self.own_units();
+        for group in self.group_settings() {
+            units.extend(group.own_units());
+        }
+        units.sort();
+        units.dedup();
+        units
+    }
+
+    /// What the default processors (and the face finding) need.
+    fn own_units(&self) -> Vec<UnitId> {
         let mut units = self.face_core_units();
 
         if self.needs_faces() {
@@ -551,6 +759,73 @@ mod tests {
     }
 
     #[test]
+    fn the_source_faces_have_a_closed_wire_format() {
+        let s: Settings = serde_json::from_str(
+            r#"{"source_face_mode":"picked","source_face_picks":[[{"image":1,"face":0},{"image":0,"face":2}],[]],
+            "source_face_assignments":[{"face":0,"source":1},{"face":2,"source":null},{"face":3}]}"#,
+        )
+        .unwrap();
+        assert_eq!(s.source.mode, SourceFaceMode::Picked);
+        assert_eq!(
+            s.source.picks,
+            [
+                vec![
+                    SourcePick { image: 1, face: 0 },
+                    SourcePick { image: 0, face: 2 }
+                ],
+                vec![]
+            ]
+        );
+        assert_eq!(
+            s.source.assignments,
+            [
+                FaceAssignment {
+                    face: 0,
+                    source: Some(1)
+                },
+                FaceAssignment {
+                    face: 2,
+                    source: None
+                },
+                FaceAssignment {
+                    face: 3,
+                    source: None
+                },
+            ],
+            "a source that is not named leaves the face alone"
+        );
+        let picked: Settings = serde_json::from_str(
+            r#"{"source_face_targets":[{"samples":[{"frame":12,"bbox":[0.1,0.2,0.3,0.4]},{"bbox":[0,0,1,1]}]}],"source_face_rest":1}"#,
+        )
+        .unwrap();
+        assert_eq!(picked.source.targets.len(), 1);
+        assert_eq!(
+            picked.source.targets[0].samples[0],
+            TargetSample {
+                frame: 12,
+                bbox: [0.1, 0.2, 0.3, 0.4]
+            }
+        );
+        assert_eq!(
+            picked.source.targets[0].samples[1].frame, 0,
+            "an image has one frame"
+        );
+        assert_eq!(picked.source.rest, Some(1));
+        assert!(
+            serde_json::from_str::<Settings>(
+                r#"{"source_face_targets":[{"samples":[{"bbox":[0,0,1]}]}]}"#
+            )
+            .is_err()
+        );
+        assert!(serde_json::from_str::<Settings>(r#"{"source_face_mode":"some"}"#).is_err());
+        assert!(
+            !SourceSettings::default().casts(1),
+            "one source face goes on every face"
+        );
+        assert!(s.source.casts(1) && SourceSettings::default().casts(2));
+    }
+
+    #[test]
     fn angles_and_margins_have_a_closed_wire_format() {
         let s: Settings = serde_json::from_str(r#"{"face_detector_angles":[0,90,270],"face_detector_margin":[1,2,3,4],"face_mask_padding":[5,6,7,8]}"#).unwrap();
         assert_eq!(
@@ -631,5 +906,52 @@ mod tests {
             ["frame_enhancer:span_kendata_x4"],
             "whole-frame processors need no face models"
         );
+    }
+
+    #[test]
+    fn a_painted_face_may_choose_settings_for_itself_but_only_those_of_a_face() {
+        let ok = |json: &str| serde_json::from_str::<Settings>(json);
+        let s = ok(r#"{"processors":["face_swapper"],"source_face_targets":[
+            {"samples":[{"bbox":[0,0,1,1]}],"overrides":{"processors":["face_swapper","face_editor"],"face_editor_mouth_smile":0.5}},
+            {"samples":[{"bbox":[0,0,1,1]}]}]}"#)
+        .unwrap();
+        assert!(
+            s.has(Processor::FaceEditor),
+            "a processor some face chose is in use"
+        );
+        assert!(!s.processors.contains(&Processor::FaceEditor));
+        assert!(s.needs_faces());
+        let groups = s.group_settings();
+        assert_eq!(groups.len(), 2);
+        assert!(groups[0].processors.contains(&Processor::FaceEditor));
+        assert_eq!(groups[0].face_editor.mouth_smile.get(), 0.5);
+        assert!(
+            !groups[1].processors.contains(&Processor::FaceEditor),
+            "the other follows the defaults"
+        );
+        assert!(
+            groups[0].source.targets.is_empty(),
+            "a face's settings have no painted faces of their own"
+        );
+        assert!(
+            s.required_units()
+                .iter()
+                .any(|u| u.to_string().contains("face_editor")),
+            "the models a face chose are needed"
+        );
+        for bad in [
+            r#"{"output_format":"png"}"#, // not a face's to choose
+            r#"{"face_detector_size":"320x320"}"#,
+            r#"{"face_swapper_weigth":0.5}"#, // there is no such setting
+            r#"{"face_enhancer_blend":1000}"#, // not a value it accepts
+            r#"{"processors":["teleporter"]}"#,
+        ] {
+            let json = format!(r#"{{"source_face_targets":[{{"samples":[],"overrides":{bad}}}]}}"#);
+            assert!(ok(&json).is_err(), "{bad}");
+        }
+        // a frame-wide processor is the same for every face
+        let wide = ok(r#"{"source_face_targets":[{"samples":[],"overrides":{"processors":["frame_enhancer"]}}]}"#).unwrap();
+        assert!(!wide.has(Processor::FrameEnhancer));
+        assert_eq!(wide.group_settings()[0].processors, []);
     }
 }

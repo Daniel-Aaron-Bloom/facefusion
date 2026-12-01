@@ -124,6 +124,7 @@ pub fn router(app: Arc<AppState>) -> Router {
         .route("/api/settings", put(put_settings))
         .route("/api/uploads/{id}", put(put_upload))
         .route("/api/preview", post(post_preview))
+        .route("/api/faces", post(post_faces))
         .route("/api/webcam", get(webcam::socket))
         .route("/api/jobs", post(post_job))
         .route("/api/jobs/{id}", delete(dismiss_job))
@@ -383,6 +384,14 @@ async fn post_preview(State(app): Shared, Json(req): Json<preview::Request>) -> 
         Body::from_stream(stream),
     )
         .into_response()
+}
+
+/// The faces in the sources and in the previewed frame, and which source face goes on which target face.
+async fn post_faces(
+    State(app): Shared,
+    Json(req): Json<preview::FacesRequest>,
+) -> ApiResult<Json<preview::Report>> {
+    Ok(Json(preview::inspect(app, req).await?))
 }
 
 /* ---------- job manager ---------- */

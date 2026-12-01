@@ -156,6 +156,7 @@ Images, videos **and the live webcam**, with any combination of processors appli
 * **frame_enhancer**, **frame_colorizer**, **background_remover** (alpha kept for images and WebM/VP9 video; other video formats get the fill colour)
 * detectors (yolo_face, scrfd, retinaface, yunet), landmarkers (2dfan4, peppa_wutz, hrffa, 68/5), arcface,
   a face classifier (gender / age / race selector filters), reference / one / many selection,
+  several source faces, and settings chosen for each face of the target,
   box / occlusion / area / region masks, output scale and quality
 * a content analyser gate, a face tracker, multi-angle detection, a persistent job manager and a benchmark
 
@@ -359,6 +360,92 @@ a window of five frames gives; without the tracker those frames stay untouched.
 
 Limits: neighbours are the neighbouring *processed* frames (they differ from the source's native frames when
 `output_video_fps` is below the source rate), and the first / last frames of a trim range do not see the frames just outside it.
+
+
+Several source faces
+--------------------
+
+A **source face** is a person: one or more faces of the source images whose identities are averaged (`faces::average_identity`),
+lettered A, B, … A **face group** is a face of the target the user clicked, numbered 1, 2, …, which follows the default
+settings except where it chose its own (and the source face it takes is one of them). The web UI is built on these two ideas;
+the settings below are what it writes.
+
+**Source faces.** `source_face_mode` says how the images are read:
+
+| `source_face_mode` | source faces |
+|---|---|
+| `blend` (default) | one: the largest face of each image, averaged (several photos of one person) |
+| `per-image` | one per image: its largest face |
+| `all` | every face of every image, image by image, each image left to right |
+| `picked` | the groups in `source_face_picks`: `[[{"image": 0, "face": 1}, {"image": 1, "face": 0}], [{"image": 0, "face": 0}]]` is two source faces, the first averaged from two pictures (images and faces counted from 0, faces left to right) |
+
+A face of a group that is not there (the image was replaced) is skipped, and a group with no face left is no source face.
+
+**Face filters.** The gender / race / age filters (`face_selector_gender`, `_race`, `_age_start`, `_age_end`; `auto` means "like
+the first source face") reduce the detected faces before anything else: a face they leave out is not there to be selected,
+painted or processed. The web UI lists them under *Face detector*.
+
+**Face groups.** A face of the target the user clicked is a *face group* (`source_face_targets`): the places it was clicked,
+`{"samples": [{"frame": 12, "bbox": [x1, y1, x2, y2]}]}` (`bbox` as fractions of the picture, `frame` 0 for an image; several
+samples are several looks at one face), and, optionally, the settings it takes in place of the defaults:
+`"overrides": {"processors": ["face_swapper", "age_modifier"], "age_modifier_direction": 80}`. Groups are numbered in the order
+they were made.
+
+* A group may choose the settings of the processors that work on faces (`processors`, `age_modifier_*`, `deep_swapper_*`,
+  `expression_restorer_*`, `face_debugger_*`, `face_editor_*`, `face_enhancer_*`, `face_swapper_*`, `lip_syncer_*`) and the mask
+  (`face_mask_*`, `face_occluder_model`, `face_parser_model`), models included. Anything else (the detector, the output,
+  the frame-wide processors) is the same for every face, and the request is refused if it names such a setting, a setting
+  that does not exist or a value it does not accept. What a group does not choose is what the defaults say.
+* Every face of a frame that is like a group's (`casting::numbers_of`: arcface distance to its nearest look within
+  `reference_face_distance`, nearest pair first, each group going to as many faces of a frame as it has clicked places in it, one at least) is processed with the group's settings:
+  each processor runs once for the faces with the defaults and once for each group's faces (`pipeline::process_frame`), in the
+  default order followed by the processors only a group chose. A group is found again in its frame by the box that overlaps
+  its place most (`pipeline::resolve_targets`), so changing the detector does not lose it. In a video the faces keep their
+  group when people change places. Models a group chose are loaded too (`Settings::required_units`).
+* The face selector (`face_selector_mode`: `many`, `one`, `reference`, or `picked`, which selects no face of its own) picks
+  the faces nobody clicked, which take the default settings; `face_selector_order` sorts them. Every processor works on the
+  groups' faces and the selector's.
+* The source face a face takes: `source_face_assignments` (`[{"face": 0, "source": 1}]`, `face` = the group's number,
+  `"source": null` = leave it alone), else `source_face_rest` (the source face that takes every face nobody assigned), else
+  its turn: source face *n* for number *n*, starting over when there are fewer source faces than faces. While nothing is
+  clicked, faces are numbered by the selector's order among the faces of the reference picture (the target image, or a
+  video's reference frame). The last assignment for a face wins; one naming a source face that is not there is ignored.
+  A group that chose processors without the face swapper is not swapped.
+
+The webcam follows one face (`one` mode) and has no picture to click, so that face takes the first source face.
+
+**The UI.** Faces are found as soon as a picture is there (`POST /api/faces` answers for the sources alone, too):
+
+* Under each source image are its faces, each with a small selector: *unused*, a letter, or *new*. Faces with the same letter
+  are one person. The first photo of a person is lettered for you (the largest face of each image is A, as `blend` has it);
+  the first change writes the groups as `picked`.
+* The target has the same under its picture: the faces of the picture shown (the frame, for a video), each with a selector:
+  *default*, a number, or *new*. Faces with the same number are one face group and share its settings and its source face:
+  a person and their reflection in a picture, or the same person in another frame of a video (scrub there and give the
+  face the group's number to add another look at it). A group takes as many faces of a frame as it was clicked on in
+  that frame, so a lookalike cannot take a face's number away. Both the source faces and the face groups are there whether
+  or not the face swapper is one of the processors.
+* The faces found in the target are drawn over the picture on the stage, also while a video is paused (scrub to a frame
+  with the face in it). Clicking one makes it a face group (clicking the first changes *which faces* to *None*); clicking
+  a face that is one selects it, and its **×** takes it out of its group again, back to the defaults; a face the filters
+  leave out is dimmed and cannot be clicked.
+* The sidebar's **Faces** section shows the *Default* and each face group as a thumbnail. *Which faces* is what the
+  selector processes besides the clicked ones: *None*, the *Leftmost*, *Largest* ... face (the first in that order, followed
+  through a video) or *All*; *Match strictness* is how much a face has to look like the reference face or a clicked one.
+  The selected thumbnail decides what the sections below edit: for *Default*, the defaults; for a face group, each section
+  that a face can choose for itself has a checkbox, and until it is ticked the section follows the defaults (greyed,
+  showing them). The face swapper's *Source face* is one of those settings, chosen from the source faces' thumbnails (the
+  default is to take turns).
+* *Output* has a *Format* (`output_format`: the target's own unless a format of the same kind is chosen).
+
+What is chosen shows at once; only finding faces asks the server. The request answers `identities`, per source face its
+`identity` and the picture's size, and per target face `filtered`, `selected` (processed), `number` and `source`. What was
+clicked belongs to the pictures it was done on, so the UI forgets it on a reload and when the target is replaced.
+
+Checked with two portraits side by side in one source picture and in the target, and with a video where they change places:
+the swap goes on the right faces (also crosswise); a face group that chose the age modifier is aged on both sides of the
+swap of places while the other face is not; the boxes drawn on the video follow the people; and the default (one source
+image, nothing clicked) is byte for byte what it was.
 
 
 inswapper

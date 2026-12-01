@@ -875,7 +875,10 @@ pub fn sort_faces(faces: &mut [Face], order: FaceSelectorOrder) {
     }
 }
 
-fn face_distance(a: &Face, b: &Face) -> f32 {
+pub fn face_distance(a: &Face, b: &Face) -> f32 {
+    if Arc::ptr_eq(&a.embedding, &b.embedding) {
+        return 0.0; // the same detection, however far it has been copied
+    }
     let dot: f32 = a
         .embedding_norm
         .iter()
@@ -885,16 +888,13 @@ fn face_distance(a: &Face, b: &Face) -> f32 {
     (1.0 - dot) / 2.0 // numpy.interp(distance, [0, 2], [0, 1])
 }
 
-fn sort_and_filter(
+/// The faces that are what the gender, race and age filters of `s` ask for (`auto` means "like the source face").
+pub fn filter_faces(
     mut faces: Vec<Face>,
     source: Option<&Face>,
     s: &FaceSelectorSettings,
 ) -> Vec<Face> {
-    if faces.is_empty() {
-        return faces;
-    }
-    sort_faces(&mut faces, s.order);
-    // `auto` means "like the source face"; with no source face to copy from there is nothing to filter on
+    // with no source face to copy from there is nothing to filter on
     let gender = s
         .gender
         .and_then(|g| g.resolve(source.and_then(|f| f.gender)));
@@ -912,6 +912,19 @@ fn sort_and_filter(
     faces
 }
 
+/// The faces `s` considers, in its order: the numbers faces go by (`reference_face_position` indexes this list).
+pub fn sort_and_filter(
+    mut faces: Vec<Face>,
+    source: Option<&Face>,
+    s: &FaceSelectorSettings,
+) -> Vec<Face> {
+    if faces.is_empty() {
+        return faces;
+    }
+    sort_faces(&mut faces, s.order);
+    filter_faces(faces, source, s)
+}
+
 /// `face_selector.select_faces` for a single still image (reference frame == target frame).
 /// `reference` are faces from the reference frame (video); `None` means the target frame is its own reference.
 pub fn select_faces(
@@ -921,6 +934,7 @@ pub fn select_faces(
     s: &FaceSelectorSettings,
 ) -> Vec<Face> {
     match s.mode {
+        FaceSelectorMode::Picked => vec![],
         FaceSelectorMode::Many => sort_and_filter(target_faces, source, s),
         FaceSelectorMode::One => sort_and_filter(target_faces, source, s)
             .into_iter()

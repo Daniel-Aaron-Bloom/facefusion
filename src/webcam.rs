@@ -373,6 +373,10 @@ async fn prepare(
 ) -> Result<(Live, Vec<String>)> {
     // the webcam always follows one face (`state_manager.init_item('face_selector_mode', 'one')`)
     s.selector.mode = FaceSelectorMode::One;
+    // there is no picture to pick target faces from: the face it follows takes the first source face
+    s.source.targets.clear();
+    s.source.assignments.clear();
+    s.source.rest = None;
     s.output.image_scale = crate::ranged::Scale::of(1.0);
 
     let mut sources = Vec::new();
@@ -482,6 +486,7 @@ fn process(
         orig: &img,
         detected,
         reference: None,
+        targets: &[],
         voice: None,
     };
     let out = pipeline::process_frame(

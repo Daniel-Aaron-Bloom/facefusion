@@ -16,7 +16,7 @@ use crate::{
     file_name::FileName,
     imgops::{Img, Mask},
     media::Container,
-    options::{AudioEncoder, FaceSelectorMode, Processor, Size, VideoEncoder, VideoPreset},
+    options::{AudioEncoder, Processor, Size, VideoEncoder, VideoPreset},
     pipeline::{self, FrameJob, RunRequest},
     processors::Frame,
     registry::Registry,
@@ -321,6 +321,8 @@ struct Render<'a> {
     source: &'a pipeline::Source,
     /// Faces of the reference frame, for the "reference" face selector.
     reference: Option<&'a [Face]>,
+    /// The faces the picked target faces stand for.
+    targets: &'a [Vec<Face>],
     /// One mel frame per output frame (lip syncer).
     voice: Option<&'a VoiceFrames>,
     /// An audio source that replaces the target's own soundtrack.
@@ -364,21 +366,43 @@ pub fn run(
     control.progress(0.045, "finding source face");
     let source = pipeline::find_source(engine, s, &images, control.token())?;
 
-    // The reference face (for "reference" selection) comes from one chosen frame of the video.
-    let reference: Option<Vec<Face>> =
-        if s.needs_faces() && s.selector.mode == FaceSelectorMode::Reference {
-            let n = u64::from(s.selector.reference_frame_number).min(meta.frames.saturating_sub(1));
-            control.progress(0.04, "finding reference face");
-            let frame = read_frame(target, &meta, n, plan.proc_res)?;
-            Some(faces::detect_faces(
-                engine,
-                &frame,
-                &s.detector,
-                s.needs_classifier(),
-            )?)
-        } else {
-            None
-        };
+    // The reference faces (to follow one face, or to keep each face with its source face) come from one chosen frame
+    // of the video.
+    let reference: Option<Vec<Face>> = if s.needs_reference_frame(source.identities.len()) {
+        let n = u64::from(s.selector.reference_frame_number).min(meta.frames.saturating_sub(1));
+        control.progress(0.04, "finding reference face");
+        let frame = read_frame(target, &meta, n, plan.proc_res)?;
+        Some(faces::detect_faces(
+            engine,
+            &frame,
+            &s.detector,
+            s.needs_classifier(),
+        )?)
+    } else {
+        None
+    };
+
+    // the target faces the user picked, found again in the frames they were picked in
+    let picks = if s.needs_faces() {
+        &s.source.targets[..]
+    } else {
+        &[]
+    };
+    let targets = if picks.is_empty() {
+        Vec::new()
+    } else {
+        control.progress(0.04, "finding target faces");
+        pipeline::resolve_targets(picks, |n| {
+            let frame = read_frame(
+                target,
+                &meta,
+                n.min(meta.frames.saturating_sub(1)),
+                plan.proc_res,
+            )?;
+            let found = faces::detect_faces(engine, &frame, &s.detector, s.needs_classifier())?;
+            Ok((found.into(), plan.proc_res))
+        })?
+    };
 
     let ext = container.extension();
     std::fs::create_dir_all(ws.outputs_dir())?;
@@ -410,6 +434,7 @@ pub fn run(
         target,
         source: &source,
         reference: reference.as_deref(),
+        targets: &targets,
         voice: voice.as_deref(),
         audio: audio_path.as_deref(),
     };
@@ -484,6 +509,7 @@ impl Stream<'_> {
             plan,
             source,
             reference,
+            targets,
             voice,
             ..
         } = *self.render;
@@ -504,6 +530,7 @@ impl Stream<'_> {
             orig: &img,
             detected,
             reference,
+            targets,
             voice: frame_voice,
         };
         let out = pipeline::process_frame(

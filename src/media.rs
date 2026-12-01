@@ -3,7 +3,7 @@
 //! Everything after that works with the enums instead of re-reading the text: a container decides which codecs
 //! a video can be written with, an image format decides whether the result keeps its transparency.
 
-use crate::options::{AudioEncoder, VideoEncoder};
+use crate::options::{AudioEncoder, OutputFormat, VideoEncoder};
 use std::path::Path;
 
 /// The video containers a target can come in (and a result is written in).
@@ -137,11 +137,72 @@ impl Media {
     pub const fn is_video(self) -> bool {
         matches!(self, Self::Video(_))
     }
+
+    /// What a result is written as: the target's own kind, unless `format` asks for another of the same kind (a still
+    /// image cannot become a video, nor the other way round: that is ignored).
+    pub fn written_as(self, format: Option<OutputFormat>) -> Self {
+        match (self, format.map(OutputFormat::media)) {
+            (Self::Image(_), Some(asked @ Self::Image(_)))
+            | (Self::Video(_), Some(asked @ Self::Video(_))) => asked,
+            _ => self,
+        }
+    }
+
+    pub const fn extension(self) -> &'static str {
+        match self {
+            Self::Image(format) => format.extension(),
+            Self::Video(container) => container.extension(),
+        }
+    }
+}
+
+impl OutputFormat {
+    pub const fn media(self) -> Media {
+        match self {
+            Self::Png => Media::Image(ImageFormat::Png),
+            Self::Jpg => Media::Image(ImageFormat::Jpeg),
+            Self::Webp => Media::Image(ImageFormat::Webp),
+            Self::Bmp => Media::Image(ImageFormat::Bmp),
+            Self::Avi => Media::Video(Container::Avi),
+            Self::M4v => Media::Video(Container::M4v),
+            Self::Mkv => Media::Video(Container::Mkv),
+            Self::Mov => Media::Video(Container::Mov),
+            Self::Mp4 => Media::Video(Container::Mp4),
+            Self::Mpeg => Media::Video(Container::Mpeg),
+            Self::Mxf => Media::Video(Container::Mxf),
+            Self::Webm => Media::Video(Container::Webm),
+            Self::Wmv => Media::Video(Container::Wmv),
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_format_of_the_targets_kind_changes_what_is_written() {
+        let photo = Media::of("face.jpg");
+        let clip = Media::of("clip.mp4");
+        assert_eq!(photo.written_as(None), photo);
+        assert_eq!(
+            photo.written_as(Some(OutputFormat::Webp)),
+            Media::Image(ImageFormat::Webp)
+        );
+        assert_eq!(
+            clip.written_as(Some(OutputFormat::Webm)),
+            Media::Video(Container::Webm)
+        );
+        assert_eq!(
+            photo.written_as(Some(OutputFormat::Mkv)),
+            photo,
+            "an image does not become a video"
+        );
+        assert_eq!(clip.written_as(Some(OutputFormat::Png)), clip);
+        for format in OutputFormat::ALL {
+            assert_eq!(format.media().extension(), format.as_str());
+        }
+    }
 
     #[test]
     fn the_extension_decides_and_case_does_not_matter() {

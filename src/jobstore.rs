@@ -405,12 +405,11 @@ impl JobStore {
     pub fn remix_step(&self, id: &JobId, index: usize, mut args: StepArgs) -> StoreResult {
         let (_, job) = self.read(id)?;
         let step = job.steps.get(index).ok_or(StoreError::NoSuchStep(index))?;
-        let ext = Path::new(&step.args.target_path)
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("png")
-            .to_string();
-        args.target_path = self.step_output_path(id, index, &ext);
+        // the step wrote its result as its target, or as the format it asked for
+        let ext = Media::of(&step.args.target_path)
+            .written_as(step.args.settings.output.format)
+            .extension();
+        args.target_path = self.step_output_path(id, index, ext);
         self.add_step(id, args)
     }
 
@@ -566,7 +565,7 @@ impl JobStore {
             settings: &args.settings,
             sources: &args.source_paths,
             target: &target,
-            media: Media::of(&target),
+            media: Media::of(&target).written_as(args.settings.output.format),
             run_id: &run_id,
         };
         let out_id = pipeline::run(&app.work, &request, control)?;

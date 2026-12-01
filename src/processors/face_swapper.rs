@@ -3,14 +3,28 @@ use crate::{error::CancelExt, swapper::Swapper};
 use anyhow::anyhow;
 
 pub fn run(ctx: &Ctx, frame: &mut Frame) -> Result<()> {
-    let source = ctx.source_face.ok_or_else(|| anyhow!("no source face"))?;
-    let source_frame = ctx.source_frame.ok_or_else(|| anyhow!("no source image"))?;
-    if ctx.faces.is_empty() {
-        return Ok(());
+    let identities = &ctx.source.identities;
+    if identities.is_empty() {
+        return Err(anyhow!("no source face"));
     }
-    let swapper = Swapper::new(ctx.engine, ctx.registry, ctx.s, source, source_frame)?;
-    for face in ctx.faces_for(&frame.img) {
-        swapper.swap(&mut frame.img, &face)?;
+    // a source face is set up the first time a face takes it, and kept for the faces after it
+    let mut swappers: Vec<Option<Swapper>> = identities.iter().map(|_| None).collect();
+    for (face, taken) in ctx.swap_faces_for(&frame.img).iter().zip(ctx.cast) {
+        let Some(index) = *taken else { continue };
+        let swapper = match &mut swappers[index] {
+            Some(swapper) => swapper,
+            slot @ None => {
+                let identity = &identities[index];
+                slot.insert(Swapper::new(
+                    ctx.engine,
+                    ctx.registry,
+                    ctx.s,
+                    &identity.face,
+                    &identity.frame,
+                )?)
+            }
+        };
+        swapper.swap(&mut frame.img, face)?;
         ctx.cancel.check()?;
     }
     Ok(())

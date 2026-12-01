@@ -20,6 +20,7 @@ const DEFAULTS = {
   face_landmarker_model: '2dfan4', face_landmarker_score: 0.5,
   face_tracker_score: 0, target_frame_amount: 2,
   face_selector_mode: 'reference', face_selector_order: 'large-small', reference_face_position: 0, reference_face_distance: 0.3,
+  source_face_mode: 'blend', source_face_picks: [], source_face_targets: [], source_face_assignments: [], source_face_rest: null,
   face_occluder_model: 'xseg_1', face_parser_model: 'bisenet_resnet_34',
   face_mask_types: ['box'], face_mask_areas: ['upper-face', 'lower-face', 'mouth'],
   face_mask_regions: ['skin', 'left-eyebrow', 'right-eyebrow', 'left-eye', 'right-eye', 'glasses', 'nose', 'mouth', 'upper-lip', 'lower-lip'],
@@ -39,12 +40,14 @@ const DEFAULTS = {
   frame_colorizer_model: 'ddcolor', frame_colorizer_size: '256x256', frame_colorizer_blend: 100,
   frame_enhancer_model: 'span_kendata_x4', frame_enhancer_blend: 80,
   lip_syncer_model: 'wav2lip_gan_96', lip_syncer_weight: 0.5, voice_extractor_model: 'kim_vocal_2',
-  output_image_quality: 80, output_image_scale: 1,
+  output_format: null, output_image_quality: 80, output_image_scale: 1,
   trim_frame_start: null, trim_frame_end: null, reference_frame_number: 0,
   output_video_encoder: 'libx264', output_video_preset: 'veryfast', output_video_quality: 80, output_video_scale: 1, output_video_fps: null,
   output_audio_encoder: 'aac', output_audio_quality: 80, output_audio_volume: 100, execution_thread_count: 4,
   execution_providers: RUNTIME.execution_providers.slice(0, 1), execution_device_id: 0, download_providers: RUNTIME.download_providers.slice(), video_memory_strategy: 'tolerant',
 };
+const IMAGE_FORMATS = ['png', 'jpg', 'webp', 'bmp'];
+const VIDEO_FORMATS = ['mp4', 'mkv', 'mov', 'webm', 'avi', 'm4v', 'mpeg', 'mxf', 'wmv'];
 const VIDEO_EXT = ['avi', 'm4v', 'mkv', 'mov', 'mp4', 'mpeg', 'mxf', 'webm', 'wmv'];
 const AUDIO_EXT = ['flac', 'm4a', 'mp3', 'ogg', 'opus', 'wav'];
 const isAudioName = n => AUDIO_EXT.includes((n.split('.').pop() || '').toLowerCase());
@@ -64,6 +67,11 @@ const SWAPPERS = {
   uniface_256: ['256x256', '512x512', '768x768', '1024x1024'],
 };
 const DETECTORS = { many: ['640x640'], retinaface: ['160x160', '320x320', '480x480', '512x512', '640x640'], scrfd: ['160x160', '320x320', '480x480', '512x512', '640x640'], yolo_face: ['640x640'], yunet: ['640x640'] };
+/** The processors that work on the whole picture, not on the faces in it. */
+const FACE_FREE = ['background_remover', 'frame_enhancer', 'frame_colorizer'];
+const usesFaces = s => s.processors.some(p => !FACE_FREE.includes(p));
+/** The processors a face can choose for itself: the others work on the whole frame (or, for the lip syncer, on the audio). */
+const GROUP_PROCESSORS = ['age_modifier', 'deep_swapper', 'expression_restorer', 'face_debugger', 'face_editor', 'face_enhancer', 'face_swapper'];
 const AREAS = ['upper-face', 'lower-face', 'mouth'];
 const REGIONS = ['skin', 'left-eyebrow', 'right-eyebrow', 'left-eye', 'right-eye', 'glasses', 'nose', 'mouth', 'upper-lip', 'lower-lip'];
 const has = (k, v) => s => s[k].includes(v);
@@ -75,33 +83,54 @@ const modelSelect = (k, module, extra = {}) => ({ k, type: 'select', options: ()
 const EDIT = (k, label) => slider('face_editor_' + k, label, -1, 1, 0.05);
 
 const SECTIONS = [
-  { title: 'Processors', open: true, fields: [
-    { k: 'processors', type: 'chips-ordered', options: PROCESSORS, label: 'Applied in the order you pick them' },
+  { title: 'Face detector', show: usesFaces, fields: [
+    { k: 'face_detector_model', type: 'select', options: () => Object.keys(DETECTORS), label: 'Model' },
+    { k: 'face_detector_size', type: 'select', options: s => DETECTORS[s.face_detector_model], label: 'Size' },
+    slider('face_detector_score', 'Score', 0, 1, 0.05),
+    { k: 'face_detector_angles', type: 'chips', options: [0, 90, 180, 270], label: 'Angles (also try the frame rotated)' },
+    { k: 'face_detector_margin', type: 'ints4', max: 100, label: 'Margin (top, right, bottom, left)' },
+    { k: 'face_selector_gender', type: 'select', nullable: true, options: () => ['auto', 'female', 'male'], label: 'Gender' },
+    { k: 'face_selector_race', type: 'select', nullable: true, options: () => ['auto', 'white', 'black', 'latino', 'asian', 'indian', 'arabic'], label: 'Race' },
+    slider('face_selector_age_start', 'Age start', 0, 100, 1),
+    slider('face_selector_age_end', 'Age end', 0, 100, 1),
   ]},
-  { title: 'Face swapper', open: true, show: uses('face_swapper'), fields: [
+  { title: 'Face landmarker', show: usesFaces, fields: [
+    { k: 'face_landmarker_model', type: 'select', options: () => ['many', '2dfan4', 'hrffa', 'peppa_wutz'], label: 'Model' },
+    slider('face_landmarker_score', 'Score', 0, 1, 0.05),
+  ]},
+  { title: 'Face tracker', show: s => !!state.target?.isVideo && usesFaces(s), fields: [
+    slider('face_tracker_score', 'Overlap needed to follow a face (0 = off)', 0, 0.5, 0.05),
+    slider('target_frame_amount', 'Neighbouring frames each side', 0, 10, 1, { show: s => s.face_tracker_score > 0 }),
+  ]},
+  { title: 'Faces', open: true, custom: 'faces', show: usesFaces, fields: [] },
+  { title: 'Processors', group: true, open: true, fields: [
+    { k: 'processors', type: 'chips-ordered', options: PROCESSORS, allowed: o => faces.sel < 0 || GROUP_PROCESSORS.includes(o), label: 'Applied in the order you pick them' },
+  ]},
+  { title: 'Face swapper', group: true, open: true, show: uses('face_swapper'), also: ['source_face_mode', 'source_face_picks', 'source_face_assignments', 'source_face_rest'], source: true, fields: [
+    { type: 'source', label: 'Source face' },
     { k: 'face_swapper_model', type: 'select', options: () => Object.keys(SWAPPERS), label: 'Model' },
     { k: 'face_swapper_pixel_boost', type: 'select', options: s => SWAPPERS[s.face_swapper_model], label: 'Pixel boost' },
     slider('face_swapper_weight', 'Weight', 0, 1, 0.05),
   ]},
-  { title: 'Deep swapper', open: true, show: uses('deep_swapper'), fields: [
+  { title: 'Deep swapper', group: true, open: true, show: uses('deep_swapper'), fields: [
     modelSelect('deep_swapper_model', 'deep_swapper'),
     slider('deep_swapper_morph', 'Morph', 0, 100, 1),
   ]},
-  { title: 'Face enhancer', open: true, show: uses('face_enhancer'), fields: [
+  { title: 'Face enhancer', group: true, open: true, show: uses('face_enhancer'), fields: [
     modelSelect('face_enhancer_model', 'face_enhancer'),
     slider('face_enhancer_blend', 'Blend', 0, 100, 1),
     slider('face_enhancer_weight', 'Weight', 0, 1, 0.05, { show: s => s.face_enhancer_model === 'codeformer' }),
   ]},
-  { title: 'Age modifier', open: true, show: uses('age_modifier'), fields: [
+  { title: 'Age modifier', group: true, open: true, show: uses('age_modifier'), fields: [
     { k: 'age_modifier_model', type: 'select', options: () => MODELS.age_modifier, label: 'Model' },
     slider('age_modifier_direction', 'Direction', -100, 100, 1),
   ]},
-  { title: 'Expression restorer', open: true, show: uses('expression_restorer'), fields: [
+  { title: 'Expression restorer', group: true, open: true, show: uses('expression_restorer'), fields: [
     modelSelect('expression_restorer_model', 'expression_restorer'),
     slider('expression_restorer_factor', 'Factor', 0, 100, 1),
     { k: 'expression_restorer_areas', type: 'chips', options: ['upper-face', 'lower-face'], label: 'Areas' },
   ]},
-  { title: 'Face editor', open: true, show: uses('face_editor'), fields: [
+  { title: 'Face editor', group: true, open: true, show: uses('face_editor'), fields: [
     modelSelect('face_editor_model', 'face_editor'),
     EDIT('eyebrow_direction', 'Eyebrow direction'), EDIT('eye_gaze_horizontal', 'Eye gaze horizontal'), EDIT('eye_gaze_vertical', 'Eye gaze vertical'),
     EDIT('eye_open_ratio', 'Eye open ratio'), EDIT('lip_open_ratio', 'Lip open ratio'),
@@ -109,7 +138,7 @@ const SECTIONS = [
     EDIT('mouth_position_horizontal', 'Mouth position horizontal'), EDIT('mouth_position_vertical', 'Mouth position vertical'),
     EDIT('head_pitch', 'Head pitch'), EDIT('head_yaw', 'Head yaw'), EDIT('head_roll', 'Head roll'),
   ]},
-  { title: 'Face debugger', open: true, show: uses('face_debugger'), fields: [
+  { title: 'Face debugger', group: true, open: true, show: uses('face_debugger'), fields: [
     { k: 'face_debugger_items', type: 'chips', options: ['bounding-box', 'face-landmark-5', 'face-landmark-5/68', 'face-landmark-68', 'face-landmark-68/5', 'face-mask'], label: 'Items' },
   ]},
   { title: 'Lip syncer', open: true, show: uses('lip_syncer'), fields: [
@@ -131,32 +160,7 @@ const SECTIONS = [
     { k: 'background_remover_fill_color', type: 'ints4', max: 255, label: 'Fill colour (R, G, B, A)' },
     { k: 'background_remover_despill_color', type: 'ints4', max: 255, label: 'Despill colour (R, G, B, A)' },
   ]},
-  { title: 'Face detector', show: s => s.processors.some(p => p !== 'background_remover' && p !== 'frame_enhancer' && p !== 'frame_colorizer'), fields: [
-    { k: 'face_detector_model', type: 'select', options: () => Object.keys(DETECTORS), label: 'Model' },
-    { k: 'face_detector_size', type: 'select', options: s => DETECTORS[s.face_detector_model], label: 'Size' },
-    slider('face_detector_score', 'Score', 0, 1, 0.05),
-    { k: 'face_detector_angles', type: 'chips', options: [0, 90, 180, 270], label: 'Angles (also try the frame rotated)' },
-    { k: 'face_detector_margin', type: 'ints4', max: 100, label: 'Margin (top, right, bottom, left)' },
-  ]},
-  { title: 'Face landmarker', show: s => s.processors.some(p => !['background_remover', 'frame_enhancer', 'frame_colorizer'].includes(p)), fields: [
-    { k: 'face_landmarker_model', type: 'select', options: () => ['many', '2dfan4', 'hrffa', 'peppa_wutz'], label: 'Model' },
-    slider('face_landmarker_score', 'Score', 0, 1, 0.05),
-  ]},
-  { title: 'Face tracker', show: s => !!state.target?.isVideo && s.processors.some(p => !['background_remover', 'frame_enhancer', 'frame_colorizer'].includes(p)), fields: [
-    slider('face_tracker_score', 'Overlap needed to follow a face (0 = off)', 0, 0.5, 0.05),
-    slider('target_frame_amount', 'Neighbouring frames each side', 0, 10, 1, { show: s => s.face_tracker_score > 0 }),
-  ]},
-  { title: 'Face selector', show: s => s.processors.some(p => !['background_remover', 'frame_enhancer', 'frame_colorizer'].includes(p)), fields: [
-    { k: 'face_selector_mode', type: 'select', options: () => ['many', 'one', 'reference'], label: 'Mode' },
-    { k: 'face_selector_order', type: 'select', options: () => ['left-right', 'right-left', 'top-bottom', 'bottom-top', 'small-large', 'large-small', 'best-worst', 'worst-best'], label: 'Order', show: s => s.face_selector_mode !== 'reference' },
-    slider('reference_face_position', 'Reference face position', 0, 20, 1, { show: s => s.face_selector_mode === 'reference' }),
-    slider('reference_face_distance', 'Reference distance', 0, 1, 0.05, { show: s => s.face_selector_mode === 'reference' }),
-    { k: 'face_selector_gender', type: 'select', nullable: true, options: () => ['auto', 'female', 'male'], label: 'Gender' },
-    { k: 'face_selector_race', type: 'select', nullable: true, options: () => ['auto', 'white', 'black', 'latino', 'asian', 'indian', 'arabic'], label: 'Race' },
-    slider('face_selector_age_start', 'Age start', 0, 100, 1),
-    slider('face_selector_age_end', 'Age end', 0, 100, 1),
-  ]},
-  { title: 'Face masker', show: s => s.processors.some(p => !['background_remover', 'frame_enhancer', 'frame_colorizer'].includes(p)), fields: [
+  { title: 'Face masker', group: true, show: s => usesFaces(s), fields: [
     { k: 'face_mask_types', type: 'chips', options: ['box', 'occlusion', 'area', 'region'], label: 'Mask types' },
     slider('face_mask_blur', 'Blur', 0, 1, 0.05, { show: has('face_mask_types', 'box') }),
     { k: 'face_mask_padding', type: 'ints4', max: 100, label: 'Padding (top, right, bottom, left)', show: has('face_mask_types', 'box') },
@@ -176,6 +180,7 @@ const SECTIONS = [
     slider('output_audio_volume', 'Audio volume (0 = no audio)', 0, 100, 1),
   ]},
   { title: 'Output', fields: [
+    { k: 'output_format', type: 'select', nullable: true, options: () => !state.target ? [] : state.target.isVideo ? VIDEO_FORMATS : IMAGE_FORMATS, label: 'Format (— keeps the target\'s)' },
     slider('output_image_quality', 'Image quality', 0, 100, 1),
     slider('output_image_scale', 'Image scale', 0.25, 8, 0.25),
   ]},
@@ -210,7 +215,11 @@ const state = {
   bench: { running: false, current: null, results: [], error: null }, benchRes: JSON.parse(localStorage.getItem('ff.benchRes') || '["240p","720p"]'),
   preview: null, previewBusy: '', previewError: '',   // preview: { url, tier, subject }
 };
+// what was picked and painted belongs to the pictures it was done in, and those are gone
+Object.assign(state.settings, { source_face_mode: 'blend', source_face_picks: [], source_face_targets: [], source_face_assignments: [], source_face_rest: null, reference_face_position: 0 });
+if (state.settings.face_selector_mode === 'picked') state.settings.face_selector_mode = 'reference';
 const refreshers = [];
+let stageView = 'target';   // what the stage shows (see `renderStage`)
 /* webcam session (see the webcam section below) */
 const CAM_RESOLUTIONS = ['320x240', '640x480', '800x600', '1024x768', '1280x720', '1280x960', '1920x1080'];
 const CAM_MODES = { inline: 'In the browser', udp: 'UDP stream (udp://localhost:27000)', v4l2: 'Virtual camera (v4l2, Linux)' };
@@ -239,6 +248,7 @@ function setSettings(patch) {
   renderFramebar();
   schedulePreview();
   camSync(); renderCam();
+  scheduleFaces();
   clearTimeout(syncTimer);
   syncTimer = setTimeout(syncSettings, 120);
 }
@@ -247,58 +257,144 @@ function syncSettings() {
 }
 
 /* ---------- controls ---------- */
+/** The settings a section's reset button resets: its fields and the settings it keeps beside them. */
+const sectionKeys = section => [...overridableKeys(section), ...(section.also || [])];
+/** The settings a face group can choose for itself in a section. */
+const overridableKeys = section => section.fields.filter(f => f.k).map(f => f.k);
+/** What the controls show: the defaults, or what the selected face group has, which is the defaults where it chose nothing. */
+function view() {
+  const s = state.settings, group = s.source_face_targets[faces.sel];
+  return group ? { ...s, ...group.overrides } : s;
+}
+const isDefaultIn = (s, k) => JSON.stringify(s[k]) === JSON.stringify(DEFAULTS[k]);
+/** Change settings where the controls are pointed: the defaults, or what the selected face group chose. */
+function setView(patch) {
+  const s = state.settings, g = faces.sel;
+  if (!s.source_face_targets[g]) return setSettings(patch);
+  setSettings({ source_face_targets: s.source_face_targets.map((t, i) => i === g ? { ...t, overrides: { ...t.overrides, ...patch } } : t) });
+}
+/** Whether face group `g` has chosen its own settings in `section`. */
+function overridden(section, g) {
+  const own = state.settings.source_face_targets[g]?.overrides || {};
+  return overridableKeys(section).some(k => k in own) || (!!section.source && ownerOf(g, Infinity) !== undefined);
+}
+/** Make face group `g` choose its own settings in `section` (starting from the defaults), or go back to following them. */
+function setOverride(section, g, on) {
+  const s = state.settings, own = { ...s.source_face_targets[g].overrides };
+  for (const k of overridableKeys(section)) {
+    if (on) own[k] = structuredClone(k === 'processors' ? s.processors.filter(p => GROUP_PROCESSORS.includes(p)) : s[k]);
+    else delete own[k];
+  }
+  const patch = { source_face_targets: s.source_face_targets.map((t, i) => i === g ? { ...t, overrides: own } : t) };
+  if (section.source) {
+    const others = s.source_face_assignments.filter(a => a.face !== g), n = people().length;
+    patch.source_face_assignments = on && n ? [...others, { face: g, source: defaultSource(g, n) }] : others;
+  }
+  setSettings(patch);
+}
+/** The source face a painted face takes when it was not given one: the one for the rest, or its turn. */
+const defaultSource = (g, n) => { const r = state.settings.source_face_rest; return r != null && r < n ? r : g % n; };
+
 function buildControls() {
   const root = $('#controls');
   for (const section of SECTIONS) {
     const box = el('div', { className: 'fields' });
-    const boxReset = resetButton('Reset this box to its initial values', e => { e.preventDefault(); e.stopPropagation(); setSettings(defaultsFor(section.fields.map(f => f.k))); }, 'reset box');
-    const details = el('details', { open: !!section.open }, el('summary', {}, el('span', { className: 'title', textContent: section.title }), boxReset), box);
+    const boxReset = resetButton('Reset this box to its initial values', e => { e.preventDefault(); e.stopPropagation(); setSettings(defaultsFor(sectionKeys(section))); }, 'reset box');
+    // per-face switch in the header: on = this face chooses its own settings in the section, off = it follows the defaults
+    const own = el('button', { type: 'button', className: 'switch', role: 'switch', ariaLabel: 'Choose its own ' + section.title.toLowerCase() + ' settings' });
+    const whose = el('span', { className: 'whose' });
+    own.onclick = e => { e.preventDefault(); e.stopPropagation(); setOverride(section, faces.sel, own.getAttribute('aria-checked') !== 'true'); };
+    const note = el('span', { className: 'unavailable', textContent: '(Unavailable)', title: `You can't change the ${section.title.toLowerCase()} settings while customizing per-face settings. Select Default in Faces to change them.` });
+    const details = el('details', { open: !!section.open }, el('summary', {}, el('span', { className: 'title', textContent: section.title }), note, boxReset, whose, own), box);
     root.append(details);
-    refreshers.push(() => { boxReset.disabled = section.fields.every(f => isDefault(f.k)); });
-    if (section.show) refreshers.push(() => { details.hidden = !section.show(state.settings); });
+    refreshers.push(() => {
+      const s = view(), grouped = !!state.settings.source_face_targets[faces.sel];
+      boxReset.disabled = sectionKeys(section).every(k => isDefaultIn(state.settings, k));
+      boxReset.style.visibility = grouped ? 'hidden' : '';   // keeps its room, so the header does not change height
+      // a face group chooses its own settings for the processors that work on faces; the rest is the same for every face,
+      // so it stays in view, dimmed and out of reach, until the default is selected again
+      const shared = grouped && !section.group && !section.custom;
+      details.hidden = section.show ? !section.show(grouped && (section.custom || shared) ? state.settings : s) : false;
+      own.hidden = whose.hidden = !(grouped && section.group);
+      whose.textContent = `Face ${groupName(faces.sel)}`;
+      note.hidden = !shared;
+      const following = (grouped && section.group && !overridden(section, faces.sel)) || shared;
+      own.setAttribute('aria-checked', String(!following));
+      own.title = following ? `Face ${faces.sel + 1} follows the defaults here. Switch on to choose its own settings.` : `Face ${faces.sel + 1} has its own settings here. Switch off to follow the defaults again.`;
+      box.inert = following;
+      box.classList.toggle('following', !!following);
+      details.classList.toggle('shared', shared);
+    });
+    if (section.custom) { buildFacesSection(box); continue; }
     for (const f of section.fields) {
       const wrap = el('div', { className: 'field' });
       const out = el('b');
       const head = el('div', { className: 'field-head' }, el('label', {}, el('span', {}, f.label), out));
       let reset = null;
-      const id = 'f-' + f.k;
+      const id = 'f-' + (f.k || f.type);
       let input, refresh;
-      if (f.type === 'select') {
+      if (f.type === 'source') {
+        // the face swapper's source face: for the faces nobody clicked, or for the selected face group
+        input = el('div', { className: 'source-pick', role: 'radiogroup', ariaLabel: 'Source face' });
+        refresh = s => {
+          const ppl = people(), n = ppl.length, g = faces.sel, grouped = !!s.source_face_targets[g];
+          const chosen = grouped ? String(ownerOf(g, n) ?? defaultSource(g, n)) : s.source_face_rest == null || s.source_face_rest >= n ? '' : String(s.source_face_rest);
+          wrap.hidden = !n || (!grouped && n < 2);
+          out.textContent = '';
+          const crops = ppl.map(p => { const item = sourceImages()[p[0].image], face = sourceInfo(item)?.faces[p[0].face]; return face && [item.id, item.url, face.bbox]; });
+          const sig = JSON.stringify([crops, chosen, grouped]);
+          if (input.dataset.sig === sig) return;
+          input.dataset.sig = sig;
+          const option = (value, title, color, ...kids) => {
+            const b = el('button', { type: 'button', className: 'source-opt' + (value === chosen ? ' on' : ''), role: 'radio', title }, ...kids);
+            b.setAttribute('aria-checked', String(value === chosen));
+            b.style.setProperty('--c', color);
+            b.onclick = () => setSource(value);
+            return b;
+          };
+          input.replaceChildren(
+            ...(grouped ? [] : [option('', 'Take turns: each face takes the next source face, in the order below', '#cfd5df', el('span', { className: 'turns' }, turnsIcon(n)), el('b', { textContent: 'turns' }))]),
+            ...ppl.map((_, k) => {
+              const c = crops[k], item = c && sourceImages().find(x => x.id === c[0]), info = sourceInfo(item);
+              return option(String(k), `Source face ${letter(k)}`, identityColor(k), c ? cropEl(c[1], info.w, info.h, c[2], 44) : el('div', { className: 'crop empty' }), el('b', { textContent: letter(k) }));
+            }));
+        };
+      } else if (f.type === 'select') {
         input = el('select', { id });
-        input.onchange = () => setSetting(f.k, f.nullable && input.value === '' ? null : input.value);
+        input.onchange = () => setView({ [f.k]: f.nullable && input.value === '' ? null : input.value });
         refresh = s => {
           const opts = f.nullable ? ['', ...f.options(s)] : f.options(s);
-          if (input.dataset.sig !== opts.join()) { input.replaceChildren(...opts.map(o => el('option', { value: o, textContent: o || '—' }))); input.dataset.sig = opts.join(); }
+          if (input.dataset.sig !== opts.join()) { input.replaceChildren(...opts.map(o => el('option', { value: o, textContent: o ? (f.labels?.[o] ?? o) : '—' }))); input.dataset.sig = opts.join(); }
           input.value = s[f.k] ?? '';
         };
       } else if (f.type === 'range') {
         input = el('input', { id, type: 'range', min: f.min, max: f.max, step: f.step });
-        reset = resetButton('Reset to default', () => setSetting(f.k, structuredClone(DEFAULTS[f.k])));
-        input.oninput = () => setSetting(f.k, parseFloat(input.value));
-        if (DEFAULTS[f.k] === null) { input.title = 'Double-click to turn off'; input.ondblclick = () => setSetting(f.k, null); }
+        reset = resetButton('Reset to default', () => setView({ [f.k]: structuredClone(DEFAULTS[f.k]) }));
+        input.oninput = () => setView({ [f.k]: parseFloat(input.value) });
+        if (DEFAULTS[f.k] === null) { input.title = 'Double-click to turn off'; input.ondblclick = () => setView({ [f.k]: null }); }
         refresh = s => { input.value = s[f.k] ?? f.min; out.textContent = s[f.k] ?? 'off'; };
       } else if (f.type === 'chips' || f.type === 'chips-ordered') {
         input = el('div', { className: 'chips', role: 'group' });
         const chips = f.options.map(o => {
           const chip = el('span', { className: 'chip', tabIndex: 0, role: 'checkbox', textContent: o });
           const toggle = () => {
-            const cur = state.settings[f.k], on = cur.includes(o);
-            if (on && cur.length === 1) return;
+            const cur = view()[f.k], on = cur.includes(o);
+            if (on && cur.length === 1 && !state.settings.source_face_targets[faces.sel]) return;   // the defaults keep one; a face may keep none
             // 'chips-ordered' keeps the order of selection (processors run in that order); 'chips' keeps option order
-            setSetting(f.k, on ? cur.filter(x => x !== o) : f.type === 'chips-ordered' ? [...cur, o] : f.options.filter(x => cur.includes(x) || x === o));
+            setView({ [f.k]: on ? cur.filter(x => x !== o) : f.type === 'chips-ordered' ? [...cur, o] : f.options.filter(x => cur.includes(x) || x === o) });
           };
           chip.onclick = toggle;
           chip.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(); } };
           return chip;
         });
         input.append(...chips);
-        refresh = s => chips.forEach((c, i) => { const on = s[f.k].includes(f.options[i]); c.classList.toggle('on', on); c.setAttribute('aria-checked', on); });
+        refresh = s => chips.forEach((c, i) => { const on = s[f.k].includes(f.options[i]); c.hidden = !!f.allowed && !f.allowed(f.options[i]); c.classList.toggle('on', on); c.setAttribute('aria-checked', on); });
       } else if (f.type === 'ints4') {
         input = el('div', { className: 'chips' });
-        reset = resetButton('Reset to default', () => setSetting(f.k, structuredClone(DEFAULTS[f.k])));
+        reset = resetButton('Reset to default', () => setView({ [f.k]: structuredClone(DEFAULTS[f.k]) }));
         const boxes = [0, 1, 2, 3].map(i => {
           const r = el('input', { type: 'range', min: 0, max: f.max, step: 1, ariaLabel: String(i + 1) });
-          r.oninput = () => { const p = [...state.settings[f.k]]; p[i] = parseInt(r.value, 10); setSetting(f.k, p); };
+          r.oninput = () => { const p = [...view()[f.k]]; p[i] = parseInt(r.value, 10); setView({ [f.k]: p }); };
           return r;
         });
         input.style.display = 'grid'; input.style.gap = '4px'; input.append(...boxes);
@@ -307,7 +403,13 @@ function buildControls() {
       if (reset) head.append(reset);
       wrap.append(head, input);
       box.append(wrap);
-      refreshers.push(() => { wrap.hidden = f.show ? !f.show(state.settings) : false; refresh(state.settings); if (reset) reset.disabled = isDefault(f.k); });
+      refreshers.push(() => {
+        const s = view();
+        wrap.hidden = f.show ? !f.show(s) : false;
+        refresh(s);
+        if (f.type === 'source') return;
+        if (reset) reset.disabled = isDefaultIn(s, f.k);
+      });
     }
   }
   refreshers.forEach(f => f());
@@ -336,6 +438,7 @@ function addFile(kind, file) {
     if (state.target) URL.revokeObjectURL(state.target.url);
     state.target = item; state.view = 'preview'; state.userPickedTarget = false; state.preview = null; state.frame = 0;
     state.settings.trim_frame_start = state.settings.trim_frame_end = null; state.settings.reference_frame_number = 0;
+    Object.assign(state.settings, paintReset(), { output_format: null });   // painted faces belong to their picture, a format to the kind of target
   }
   else state.sources.push(item);
   render();
@@ -346,31 +449,61 @@ function addFile(kind, file) {
   xhr.onload = () => {
     item.done = xhr.status < 300; item.error = item.done ? null : (xhr.responseText || 'upload failed'); item.progress = 1;
     if (item.done && item.isVideo) { try { item.video = JSON.parse(xhr.responseText).video; } catch {} }
-    renderThumbs();
+    renderThumbs(); scheduleFaces();
     if (item.video) { refreshers.forEach(f => f()); renderFramebar(); if (state.target === item) schedulePreview(); }
   };
   xhr.onerror = () => { item.error = 'upload failed'; renderThumbs(); };
   xhr.send(file);
 }
-function removeSource(id) { state.sources = state.sources.filter(s => s.id !== id); render(); schedulePreview(); camSync(); }
-
+function removeSource(id) {
+  const gone = sourceImages().findIndex(s => s.id === id);
+  const groups = gone >= 0 ? people() : [];   // the source faces, with the letters they have before the image goes
+  state.sources = state.sources.filter(s => s.id !== id);
+  let patch = {};
+  if (gone >= 0 && pickedMode()) {
+    // picks count images from the first: the ones after the removed image move up
+    const kept = groups.map(g => g.filter(p => p.image !== gone).map(p => p.image > gone ? { ...p, image: p.image - 1 } : p));
+    // a source face with no face left is gone, what was painted with it is unpainted, and the letters after it move up
+    let said = {};
+    kept.map((g, k) => g.length ? -1 : k).filter(k => k >= 0).reverse().forEach(k => { said = { ...said, ...withoutPerson(k, { ...state.settings, ...said }) }; });
+    patch = { source_face_picks: kept.filter(g => g.length).map(g => g.map(({ image, face }) => ({ image, face }))), ...said };
+  } else if (gone >= 0 && state.settings.source_face_mode !== 'blend') {
+    // the letters are not the ones they were
+    patch = { ...withoutTargets(new Set(state.settings.source_face_targets.map((_, t) => t))), source_face_assignments: [], source_face_rest: null };
+  }
+  setSettings(patch);   // syncs, and refreshes the controls, the preview and the faces
+  render(); camSync();
+}
 function removeTarget() {
   if (!state.target) return;
   URL.revokeObjectURL(state.target.url);
   state.target = null; state.preview = null; state.frame = 0; state.view = 'target'; state.userPickedTarget = false;
-  setSettings({ trim_frame_start: null, trim_frame_end: null, reference_frame_number: 0 });   // also refreshes the controls, cancels the preview and syncs
+  setSettings({ trim_frame_start: null, trim_frame_end: null, reference_frame_number: 0, output_format: null, ...paintReset() });   // also refreshes the controls, cancels the preview and syncs
   render();
 }
 
+/** The row under a picture where its faces go. */
+function faceRow() {
+  const row = el('div', { className: 'face-row' });
+  row.onclick = e => e.stopPropagation();       // the drop area would open the file chooser
+  row.onkeydown = e => e.stopPropagation();
+  return row;
+}
 function renderThumbs() {
-  const fill = (host, items, remove) => host.replaceChildren(...items.map(it => {
+  const fill = (host, items, remove, extra) => host.replaceChildren(...items.map(it => {
     const t = el('div', { className: 'thumb' + (it.done ? ' done' : ''), title: it.error || it.name }, it.isAudio ? el('div', { className: 'audio-tile', textContent: '♪ ' + it.name }) : it.isVideo ? el('video', { src: it.url + '#t=0.1', muted: true, preload: 'metadata' }) : el('img', { src: it.url, alt: it.name }), el('div', { className: 'up' }));
     $('.up', t).style.width = (it.progress * 100) + '%';
     const b = el('button', { textContent: '×', ariaLabel: 'Remove ' + it.name }); b.onclick = e => { e.stopPropagation(); remove(it); }; t.append(b);
-    return t;
+    return extra ? extra(it, t) : t;
   }));
-  fill($('#thumbs-source'), state.sources, it => removeSource(it.id));
-  fill($('#thumbs-target'), state.target ? [state.target] : [], removeTarget);
+  fill($('#thumbs-source'), state.sources, it => removeSource(it.id), (it, t) => {
+    if (it.isAudio) return t;
+    // under an image: its faces, each with the source face it is part of (see `renderSourceFaces`)
+    return el('div', { className: 'thumb-cell' }, t, faceRow());
+  });
+  $('#thumbs-source').querySelectorAll('.thumb-cell').forEach((cell, i) => { cell.dataset.id = sourceImages()[i].id; });
+  fill($('#thumbs-target'), state.target ? [state.target] : [], removeTarget, (it, t) => el('div', { className: 'thumb-cell' }, t, faceRow()));
+  renderSourceFaces(); renderTargetFaces();
 }
 
 function wireDrop(kind) {
@@ -408,6 +541,7 @@ function renderStage() {
     if (vid.getAttribute('src') !== src) vid.src = src;
   } else if (!vid.paused) vid.pause();
   vid.dataset.role = view;
+  stageView = view;
   const tabs = $('#stage-tabs');
   tabs.hidden = !(pv || out || cam.active);
   tabs.querySelector('[data-view=webcam]').hidden = !cam.active;
@@ -415,6 +549,7 @@ function renderStage() {
   tabs.querySelector('[data-view=output]').hidden = !out;
   tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.view === view));
   renderBadge(view);
+  renderStageFaces();
 }
 const TIER_LABEL = { fake: 'instant preview', fast: 'fast preview' };
 function renderBadge(view = state.view) {
@@ -452,7 +587,7 @@ function setFrame(n, { seekVideo = true } = {}) {
   const v = state.target?.video;
   if (!v) return;
   state.frame = Math.max(0, Math.min(v.frames - 1, n));
-  renderFramebar();
+  renderFramebar(); scheduleFaces();
   const vid = $('#stage-video');
   if (seekVideo && vid.dataset.role === 'target') vid.currentTime = state.frame / v.fps;   // instant: local file, no server
   schedulePreview();
@@ -521,6 +656,396 @@ $('#live').onchange = e => {
   state.live = e.target.checked; localStorage.setItem('ff.live', state.live ? '1' : '0');
   if (!state.live) { cancelPreview(); if (state.view === 'preview') state.view = 'target'; renderStage(); } else { state.view = 'preview'; schedulePreview(); }
 };
+
+/* ---------- faces: who is who, and what each gets ---------- */
+/* A source face is a *person*: one or more faces of the source images, whose identities are averaged, lettered A, B, …
+   A face of the target the user clicked is a *face group*, numbered 1, 2, …; it follows the default settings except
+   where it chose its own (see `view` and `setOverride`), and the face swapper's source face is one of those settings.
+   The server finds the faces; what is said about them is shown from local state, so clicking never waits for it. */
+const faces = { data: null, key: '', pic: '', ctl: null, timer: 0, busy: false, error: '', sel: -1, poolBefore: 'reference', crops: new Map(), ui: null };
+const letter = i => i < 26 ? String.fromCharCode(65 + i) : String(i + 1);
+/** The source faces taking turns: their letters round a circle from 12 o'clock, each with an arrow to the next, the last back to the first. */
+function turnsIcon(n) {
+  const NS = 'http://www.w3.org/2000/svg', size = 44, c = size / 2, R = 16.5, shown = Math.min(n, 5);   // more would not fit: the last place says "and on"
+  const make = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+  const at = (a, r = R) => [c + r * Math.sin(a), c - r * Math.cos(a)];   // clockwise from 12 o'clock
+  const svg = make('svg', { viewBox: `0 0 ${size} ${size}`, width: size, height: size, 'aria-hidden': 'true' });
+  const step = 2 * Math.PI / shown, gap = shown > 3 ? 0.34 : 0.4, many = shown > 3;   // room for a letter at each end of an arrow
+  for (let i = 0; i < shown; i++) {
+    const from = i * step + gap, to = (i + 1) * step - gap, head = many ? 3.6 : 4.5, wing = many ? 2.52 : 3.12, [x1, y1] = at(from), tip = at(to + 1.5 / R), base = at(to - head / R);
+    // the line stops at the head's base (flat ended, so no cap pokes into the point), the head goes on to the tip
+    const [dx, dy] = [tip[0] - base[0], tip[1] - base[1]], length = Math.hypot(dx, dy), t = [dx / length, dy / length], r = [-t[1], t[0]];
+    svg.append(make('path', { d: `M${x1} ${y1}A${R} ${R} 0 0 1 ${base[0] + t[0] * 0.4} ${base[1] + t[1] * 0.4}`, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.28, 'stroke-linecap': 'butt' }));
+    svg.append(make('path', { d: `M${tip[0]} ${tip[1]}L${base[0] + r[0] * wing} ${base[1] + r[1] * wing}L${base[0] - r[0] * wing} ${base[1] - r[1] * wing}Z`, fill: 'currentColor' }));
+  }
+  for (let i = 0; i < shown; i++) {
+    const [x, y] = at(i * step), last = n > shown && i === shown - 1;
+    const t = make('text', { x, y: y + 2.7, 'text-anchor': 'middle', 'font-size': 8, 'font-weight': 700, 'font-family': 'inherit', fill: last ? 'currentColor' : identityColor(i), stroke: '#111', 'stroke-width': last ? 0 : 2, 'paint-order': 'stroke', 'stroke-linejoin': 'round' });
+    t.textContent = last ? '…' : letter(i);
+    svg.append(t);
+  }
+  return svg;
+}
+const identityColor = i => `hsl(${(i * 67 + 25) % 360} 85% 62%)`;
+const groupColor = g => `hsl(${(g * 67 + 190) % 360} 80% 60%)`;
+const LEAVE_ALONE = '#8b93a1';
+const swaps = () => state.settings.processors.includes('face_swapper') || state.settings.source_face_targets.some(t => t.overrides?.processors?.includes('face_swapper'));
+/** What decides which faces there are and how they are matched (not who goes where: that is local). */
+const FACE_KEYS = /^(face_detector_|face_landmarker_|face_selector_|reference_|face_tracker_|target_frame_amount|source_face_mode)/;
+/** The picture the faces of `faces.data.target` are in. */
+const facesPicture = () => JSON.stringify([state.target?.id ?? null, state.target?.isVideo ? state.frame : 0]);
+function facesKey() {
+  const s = state.settings, auto = s.face_selector_gender === 'auto' || s.face_selector_race === 'auto';
+  return JSON.stringify([sourceImages().map(x => x.id), facesPicture(), swaps(), s.source_face_targets.map(t => t.samples),
+    Object.entries(s).filter(([k]) => FACE_KEYS.test(k)), auto ? s.source_face_picks : null]);   // `auto` follows the first source face
+}
+const facesWanted = () => usesFaces(state.settings) && (sourceImages().length > 0 || !!state.target);
+function scheduleFaces() {
+  clearTimeout(faces.timer);
+  renderFaces();
+  if (facesWanted() && !(faces.data && faces.key === facesKey())) faces.timer = setTimeout(fetchFaces, 200);
+}
+async function fetchFaces() {
+  if (!facesWanted()) return;
+  faces.ctl?.abort();
+  const ctl = faces.ctl = new AbortController(), key = facesKey(), pic = facesPicture();
+  faces.busy = true; faces.error = ''; renderFaces();
+  try {
+    const res = await fetch('/api/faces', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctl.signal,
+      body: JSON.stringify({ source_ids: sourceImages().map(x => x.id), target_id: state.target?.id ?? null, frame: state.frame, settings: state.settings }) });
+    if (!res.ok) throw new Error((await res.text()) || res.statusText);
+    faces.data = await res.json(); faces.key = key; faces.pic = pic;
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    faces.error = e.message;
+  }
+  faces.busy = false; renderFaces();
+}
+
+/* -- source faces: people made of the faces of the source images -- */
+/** What the server saw in a source image: its size and its faces, from the left. */
+const sourceInfo = item => (item && faces.data?.sources.find(x => x.id === item.id)) || null;
+const pickedMode = () => state.settings.source_face_mode === 'picked';
+/** The source faces, each the faces (`{image, face}`) it is made of: as picked, or as the server reads the images. */
+function people() {
+  const images = sourceImages();
+  if (pickedMode()) return state.settings.source_face_picks.map(g => g.filter(p => sourceInfo(images[p.image])?.faces[p.face])).filter(g => g.length);
+  const groups = [];
+  images.forEach((item, image) => (sourceInfo(item)?.faces || []).forEach((f, face) => { if (f.identity != null) (groups[f.identity] ||= []).push({ image, face }); }));
+  return Array.from(groups, g => g || []);
+}
+const sameFace = (a, b) => a.image === b.image && a.face === b.face;
+/** Use exactly `groups` as the source faces, whatever the images gave. */
+function usePeople(groups, patch = {}) {
+  setSettings({ source_face_mode: 'picked', source_face_picks: groups.map(g => g.map(({ image, face }) => ({ image, face }))), ...patch });
+}
+/** Say which source face a face of a source image is part of: a letter's place, `new` (a source face of its own), or none. */
+function setPerson(image, face, to) {
+  const here = { image, face }, before = people();
+  if (to === 'new' && before.some(g => g.length === 1 && sameFace(g[0], here))) return;   // it is its own already
+  const groups = before.map(g => g.filter(p => !sameFace(p, here)));
+  if (to === 'new') groups.push([here]); else if (to !== '') groups[+to].push(here);
+  const gone = groups.findIndex(g => !g.length);   // the source face that had no other face
+  if (gone < 0) return usePeople(groups);
+  groups.splice(gone, 1);
+  usePeople(groups, withoutPerson(gone));
+}
+/** The patch for a source face that is no more: nobody is given it, and the letters after it move up. */
+function withoutPerson(k, s = state.settings) {
+  const shift = x => x == null || x < k ? x : x - 1;
+  return {
+    source_face_assignments: s.source_face_assignments.filter(a => a.source !== k).map(a => ({ ...a, source: shift(a.source) })),
+    source_face_rest: s.source_face_rest === k ? null : shift(s.source_face_rest),
+  };
+}
+/** What was said about which source face face group `t` takes: a source face, `null` (left alone) or `undefined` (nothing). */
+function ownerOf(t, n, s = state.settings) {
+  const hit = [...s.source_face_assignments].reverse().find(a => a.face === t && (a.source == null || a.source < n));
+  return hit ? hit.source : undefined;
+}
+/** The face swapper's source face, for the selected face group, or for the faces nobody clicked. */
+function setSource(v) {
+  const g = faces.sel, s = state.settings;
+  if (!s.source_face_targets[g]) return setSetting('source_face_rest', v === '' ? null : +v);
+  setSetting('source_face_assignments', [...s.source_face_assignments.filter(a => a.face !== g), { face: g, source: +v }]);
+}
+
+/* -- face groups: the faces of the target that were clicked -- */
+const painted = () => state.settings.source_face_targets.length;
+const groupName = g => String(g + 1);
+const round4 = v => Math.round(v * 10000) / 10000;
+const sampleKey = x => `${x.frame}:${x.bbox.map(v => v.toFixed(4)).join(',')}`;
+/** The picture the target faces are in: the image itself, or the frame the server found them in. */
+function targetPicture() {
+  const t = faces.data?.target;
+  const url = t?.image || (state.target?.isVideo ? null : state.target?.url);
+  return url && t ? { url, w: t.w, h: t.h } : null;
+}
+/** How much two boxes (fractions of a picture) cover each other: intersection over union. */
+function overlap(a, b) {
+  const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
+  if (w <= 0 || h <= 0) return 0;
+  const both = w * h;
+  return both / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - both);
+}
+/** Where face group `t` is after the groups in `drop` (a set of numbers) are gone. */
+const shifted = (drop, t) => t - [...drop].filter(d => d < t).length;
+/** The patch that makes `drop` (a set of face group numbers) no longer there, the numbers after them move up. Marks the faces on screen. */
+function withoutTargets(drop, s = state.settings) {
+  const targets = s.source_face_targets.filter((_, t) => !drop.has(t));
+  faces.data?.target?.faces.forEach(f => { if (f.number != null) { f.number = drop.has(f.number) ? null : shifted(drop, f.number); } });
+  return {
+    source_face_targets: targets,
+    source_face_assignments: s.source_face_assignments.filter(a => !drop.has(a.face)).map(a => ({ ...a, face: shifted(drop, a.face) })),
+    // nothing clicked any more: the faces nobody clicked are what there is
+    ...(!targets.length && s.face_selector_mode === 'picked' ? { face_selector_mode: faces.poolBefore } : {}),
+  };
+}
+function selectGroup(g) {
+  faces.sel = g;
+  refreshers.forEach(f => f());
+  renderFaces();
+}
+function removeGroup(g) {
+  if (faces.sel === g) faces.sel = -1; else if (faces.sel > g) faces.sel--;
+  setSettings(withoutTargets(new Set([g])));
+}
+/**
+ * Put the face of the target at `bbox` in face group `to`: a group's number, `new` for a group of its own, or `''` for
+ * none (it follows the defaults). A group is made of the places its faces were found, so this moves the face's place.
+ */
+function setGroup(bbox, to) {
+  const s = state.settings, picture = targetPicture(), shown = faces.data?.target;
+  const f = shown?.faces.find(x => x.bbox.join() === bbox.join());
+  if (!picture || !f || faces.pic !== facesPicture() || f.filtered) return;
+  const frame = state.target.isVideo ? state.frame : 0, sample = { frame, bbox: f.bbox.map(round4) };
+  const first = !painted(), now = first || f.number == null ? -1 : f.number;
+  if (to !== 'new' && String(now >= 0 ? now : '') === to) return;
+  // out of the group it was in, into the one it is to be in
+  const targets = s.source_face_targets.map(t => ({ ...t, samples: t.samples.filter(x => !(x.frame === frame && overlap(x.bbox, f.bbox) > 0.5)) }));
+  if (to === 'new') targets.push({ samples: [sample] }); else if (to !== '') targets[+to].samples.push(sample);
+  faces.crops.set(sampleKey(sample), { ...picture, bbox: sample.bbox });
+  const gone = new Set(targets.flatMap((t, i) => t.samples.length ? [] : [i]));   // a group with no face left is no more
+  const at = to === '' ? -1 : shifted(gone, to === 'new' ? targets.length - 1 : +to);
+  const patch = withoutTargets(gone, { ...s, source_face_targets: targets });
+  // the first one changes what the numbers mean: the faces numbered by the selector have none now
+  if (first) shown.faces.forEach(g => { g.number = null; });
+  if (at >= 0 && first && s.face_selector_mode !== 'picked') { faces.poolBefore = s.face_selector_mode; patch.face_selector_mode = 'picked'; }
+  faces.sel = at >= 0 ? at : faces.sel >= 0 && !gone.has(faces.sel) ? shifted(gone, faces.sel) : -1;
+  f.number = at >= 0 ? at : null; f.selected = f.selected || at >= 0;
+  setSettings(patch);   // refreshes the controls: they show the new face
+}
+/** Click on a face of the target that is in no face group: it becomes one. */
+const addGroup = f => setGroup(f.bbox, 'new');
+/** What painted faces belong to goes with the target they were clicked on: the settings for a target with nothing clicked. */
+function paintReset() {
+  faces.sel = -1;
+  return { source_face_targets: [], source_face_assignments: [], source_face_rest: null, ...(state.settings.face_selector_mode === 'picked' ? { face_selector_mode: faces.poolBefore } : {}) };
+}
+
+/* -- who goes where, as the server works it out (see `casting::cast`) -- */
+/** The source face a face of the target takes, or `null` for none. */
+function faceCast(f, n) {
+  const s = state.settings, a = s.source_face_assignments, picked = painted() > 0;
+  if (n === 0 || !(picked ? f.number != null || f.selected : f.selected)) return null;
+  const group = picked && f.number != null ? s.source_face_targets[f.number] : null;
+  if (!(group?.overrides?.processors ?? s.processors).includes('face_swapper')) return null;   // it chose no swapper
+  if (!(n > 1 || picked || a.length)) return 0;
+  const hit = f.number == null ? undefined : ownerOf(f.number, n);
+  if (hit !== undefined) return hit;
+  const rest = s.source_face_rest != null && s.source_face_rest < n ? s.source_face_rest : null;
+  return rest ?? (f.number == null ? null : f.number % n);
+}
+
+/* -- drawing -- */
+/** A square showing just a face of a picture of `w` × `h` (`bbox` in fractions of it). */
+function cropEl(url, w, h, bbox, size = 52) {
+  const [x1, y1, x2, y2] = bbox, cx = (x1 + x2) / 2 * w, cy = (y1 + y2) / 2 * h;
+  const k = size / (Math.max((x2 - x1) * w, (y2 - y1) * h) * 1.3);
+  const d = el('div', { className: 'crop' });
+  Object.assign(d.style, { width: size + 'px', height: size + 'px', backgroundImage: `url("${url}")`, backgroundSize: `${w * k}px ${h * k}px`, backgroundPosition: `${size / 2 - cx * k}px ${size / 2 - cy * k}px` });
+  return d;
+}
+
+/** Under each source image: its faces, each with the source face it is part of. */
+function renderSourceFaces() {
+  const ppl = people(), host = $('#thumbs-source');
+  for (const cell of host.querySelectorAll('.thumb-cell')) {
+    const row = $('.face-row', cell), item = state.sources.find(x => x.id === cell.dataset.id), info = sourceInfo(item);
+    const found = info ? info.faces : [];
+    const of = found.map((_, face) => ppl.findIndex(g => g.some(p => sameFace(p, { image: sourceImages().indexOf(item), face }))));
+    const sig = JSON.stringify([found.map(f => f.bbox), of, ppl.length, item?.url]);
+    if (row.dataset.sig === sig) continue;
+    row.dataset.sig = sig;
+    row.replaceChildren(...found.map((f, face) => {
+      const k = of[face], select = el('select', { ariaLabel: `Source face of ${item.name}, face ${face + 1}`, title: k < 0 ? 'Not used: choose a source face for it' : 'Source face ' + letter(k) });
+      select.append(el('option', { value: '', textContent: 'unused' }), ...ppl.map((_, i) => el('option', { value: String(i), textContent: letter(i) })), el('option', { value: 'new', textContent: `new (${letter(ppl.length)})` }));
+      select.value = k < 0 ? '' : String(k);
+      select.onchange = () => setPerson(sourceImages().indexOf(item), face, select.value);
+      const pick = el('label', { className: 'face-pick' + (k < 0 ? ' off' : '') }, cropEl(item.url, info.w, info.h, f.bbox, 40), select);
+      pick.style.setProperty('--c', k < 0 ? LEAVE_ALONE : identityColor(k));
+      return pick;
+    }));
+  }
+}
+
+/** Under the target: the faces of the picture shown, each with the face group it is part of. */
+function renderTargetFaces() {
+  const row = $('#thumbs-target .face-row'), t = faces.data?.target, picture = targetPicture();
+  if (!row) return;
+  const found = t && picture && faces.pic === facesPicture() && usesFaces(state.settings) ? t.faces.filter(f => !f.filtered) : [];
+  const n = painted(), of = f => n && f.number != null ? f.number : -1;
+  const sig = JSON.stringify([found.map(f => [f.bbox, of(f)]), n, facesPicture(), picture?.url.length]);
+  if (row.dataset.sig === sig) return;
+  row.dataset.sig = sig;
+  row.replaceChildren(...found.map((f, i) => {
+    const g = of(f), select = el('select', { ariaLabel: `Face group of face ${i + 1} of the target`, title: g < 0 ? 'Follows the defaults: choose a face group for it' : `Face ${groupName(g)}` });
+    select.append(el('option', { value: '', textContent: 'default' }), ...Array.from({ length: n }, (_, k) => el('option', { value: String(k), textContent: groupName(k) })), el('option', { value: 'new', textContent: `new (${groupName(n)})` }));
+    select.value = g < 0 ? '' : String(g);
+    select.onchange = () => { setGroup(f.bbox, select.value); row.dataset.sig = ''; renderTargetFaces(); };   // shows where it went, also when it went nowhere
+    const pick = el('label', { className: 'face-pick' + (g < 0 ? ' off' : '') }, cropEl(picture.url, picture.w, picture.h, f.bbox, 40), select);
+    pick.style.setProperty('--c', g < 0 ? LEAVE_ALONE : groupColor(g));
+    return pick;
+  }));
+}
+
+/** The faces of the target drawn over the picture on the stage; clicking one chooses its face group, or makes it one. */
+function renderStageFaces() {
+  const host = $('#stage-faces'), img = $('#stage-img'), vid = $('#stage-video');
+  const media = !img.hidden ? img : !vid.hidden ? vid : null, t = faces.data?.target;
+  const show = media && t && usesFaces(state.settings) && (stageView === 'target' || stageView === 'preview') && faces.pic === facesPicture() && !(media === vid && !vid.paused);
+  host.hidden = !show;
+  if (!show) return host.replaceChildren();
+  Object.assign(host.style, { left: media.offsetLeft + 'px', top: media.offsetTop + 'px', width: media.offsetWidth + 'px', height: media.offsetHeight + 'px' });
+  const n = people().length, picked = painted() > 0;
+  host.replaceChildren(...t.faces.map(f => {
+    const g = picked && f.number != null ? f.number : -1, taken = faceCast(f, n);
+    const cls = f.filtered ? 'filtered' : g >= 0 ? 'painted' + (g === faces.sel ? ' sel' : '') : f.selected ? 'auto' : 'off';
+    const tag = [g >= 0 ? groupName(g) : '', taken != null ? '→ ' + letter(taken) : ''].filter(Boolean).join(' ');
+    const title = f.filtered ? 'Left out by the face filters' : g >= 0 ? `Face ${groupName(g)}: click to choose its settings` : 'Click to give this face settings of its own';
+    const b = el('div', { className: 'face-box ' + cls, title }, el('span', { className: 'tag', textContent: tag }));
+    if (!f.filtered) {
+      const act = () => g >= 0 ? selectGroup(g) : addGroup(f);
+      b.tabIndex = 0; b.setAttribute('role', 'button'); b.ariaLabel = title;
+      b.onclick = act;
+      b.onkeydown = e => { if (e.target === b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); act(); } };
+      if (g >= 0) {
+        const away = `Remove face ${groupName(g)}: it follows the defaults again`;
+        b.append(el('button', { type: 'button', className: 'x', textContent: '×', title: away, ariaLabel: away, onclick: e => { e.stopPropagation(); removeGroup(g); } }));
+      }
+    }
+    const [x1, y1, x2, y2] = f.bbox;
+    Object.assign(b.style, { left: x1 * 100 + '%', top: y1 * 100 + '%', width: (x2 - x1) * 100 + '%', height: (y2 - y1) * 100 + '%' });
+    b.style.setProperty('--c', g >= 0 ? groupColor(g) : taken != null ? identityColor(taken) : LEAVE_ALONE);   // a custom property cannot be assigned like the others
+    return b;
+  }));
+}
+new ResizeObserver(() => renderStageFaces()).observe($('#stage-img'));
+new ResizeObserver(() => renderStageFaces()).observe($('#stage-video'));
+for (const e of ['play', 'pause', 'seeked', 'loadedmetadata']) $('#stage-video').addEventListener(e, renderStageFaces);
+$('#stage-img').addEventListener('load', renderStageFaces);
+
+/* -- the sidebar's Faces section: the default and each face group, and which faces nobody clicked -- */
+/** What the face selector can pick out: `face_selector_order` says which face is first, so these are the first of each order. */
+const PICKS = [
+  ['left-right', 'Leftmost', 'The face furthest to the left'],
+  ['right-left', 'Rightmost', 'The face furthest to the right'],
+  ['top-bottom', 'Topmost', 'The face highest up'],
+  ['bottom-top', 'Bottommost', 'The face lowest down'],
+  ['small-large', 'Smallest', 'The smallest face'],
+  ['large-small', 'Largest', 'The largest face'],
+  ['best-worst', 'Most confident', 'The face the detector is surest about'],
+  ['worst-best', 'Least confident', 'The face the detector is least sure about'],
+];
+const pool = {};
+function buildFacesSection(box) {
+  const ui = faces.ui = {
+    groups: el('div', { className: 'face-groups', role: 'tablist', ariaLabel: 'Face groups' }),
+    hint: el('p', { className: 'note' }), pool: el('div', { className: 'pool' }), status: el('div', { className: 'status-line', role: 'status' }),
+  };
+  box.append(ui.groups, ui.hint, ui.pool, ui.status);
+  buildPool(ui.pool);
+}
+function buildPool(host) {
+  const field = (label, title, ...controls) => el('label', { className: 'pool-field', title }, el('span', { textContent: label }), ...controls);
+  pool.which = el('select');
+  pool.which.onchange = () => {
+    const v = pool.which.value, one = state.settings.face_selector_mode === 'one';
+    const mode = v === 'none' ? 'picked' : v === 'all' ? 'many' : one ? 'one' : 'reference';
+    if (mode !== 'picked') faces.poolBefore = mode;
+    setSettings({ face_selector_mode: mode, ...(PICKS.some(p => p[0] === v) ? { face_selector_order: v } : {}) });
+  };
+  pool.order = el('select');
+  pool.order.append(...PICKS.map(([v, text]) => el('option', { value: v, textContent: text })));
+  pool.order.onchange = () => setSetting('face_selector_order', pool.order.value);
+  pool.strict = el('input', { type: 'range', min: 0, max: 1, step: 0.05 });
+  pool.strictOut = el('b');
+  pool.strict.oninput = () => setSetting('reference_face_distance', parseFloat(pool.strict.value));
+  pool.strictReset = resetButton('Reset to default', () => setSetting('reference_face_distance', DEFAULTS.reference_face_distance));
+  pool.rows = {
+    which: field('Which faces', '', pool.which),
+    order: field('Turns start at', 'With several source faces taking turns, the face that takes the first one, then the next in this order', pool.order),
+    strict: field('Match strictness', 'How much a face has to look like the reference face, or like a clicked one, to be that face. Lower is stricter.', pool.strict, pool.strictOut, pool.strictReset),
+  };
+  host.append(...Object.values(pool.rows));
+}
+/** Set a select's options when they change, and its value. */
+function fill(select, options, value) {
+  const sig = JSON.stringify(options);
+  if (select.dataset.sig !== sig) { select.replaceChildren(...options.map(([v, text, title = '']) => el('option', { value: v, textContent: text, title }))); select.dataset.sig = sig; }
+  select.value = value;
+}
+function renderPool() {
+  const s = state.settings, mode = s.face_selector_mode, n = painted();
+  fill(pool.which, [
+    ['none', 'None', n ? 'Only the faces that were clicked are processed' : 'No face is processed, until you click some'],
+    ...PICKS.map(([v, text, title]) => [v, mode === 'one' && v === s.face_selector_order ? text + ', not followed' : text, title + (mode === 'reference' ? ', and the same person followed through the video' : '')]),
+    ['all', 'All', 'Every face that is found'],
+  ], mode === 'picked' ? 'none' : mode === 'many' ? 'all' : s.face_selector_order);
+  pool.rows.which.title = n ? 'Which of the faces nobody clicked are processed too: they follow the default settings' : 'Which faces are processed, besides the ones you click';
+  // faces take turns in the selector's order, until they were numbered by clicking them
+  pool.rows.order.hidden = !(mode === 'many' && !n && swaps() && people().length > 1 && s.source_face_rest == null);
+  pool.order.value = s.face_selector_order;
+  pool.rows.strict.hidden = !(n || mode === 'reference' || (swaps() && mode !== 'picked' && !!state.target?.isVideo && people().length > 1 && s.source_face_rest == null));
+  pool.strict.value = s.reference_face_distance; pool.strictOut.textContent = s.reference_face_distance;
+  pool.strictReset.disabled = isDefault('reference_face_distance');
+}
+function renderFacesSection() {
+  const ui = faces.ui;
+  if (!ui) return;
+  const s = state.settings, groups = s.source_face_targets, g = faces.sel;
+  const chip = (selected, className, color, ...kids) => {
+    const b = el('div', { className: 'group-chip ' + className + (selected ? ' on' : ''), role: 'tab', tabIndex: 0 }, ...kids);
+    b.setAttribute('aria-selected', String(selected));
+    b.style.setProperty('--c', color);
+    return b;
+  };
+  ui.groups.replaceChildren(
+    (() => { const c = chip(g < 0, 'default', '#cfd5df', el('b', { textContent: 'Default' })); c.onclick = () => selectGroup(-1); c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectGroup(-1); } }; return c; })(),
+    ...groups.map((t, i) => {
+      const sample = t.samples.find(x => faces.crops.has(sampleKey(x))), c0 = sample && faces.crops.get(sampleKey(sample));
+      const c = chip(g === i, 'group', groupColor(i), c0 ? cropEl(c0.url, c0.w, c0.h, c0.bbox, 34) : el('div', { className: 'crop empty' }), el('b', { textContent: groupName(i) }),
+        ...(t.samples.length > 1 ? [el('small', { textContent: `${t.samples.length} looks` })] : []),
+        el('button', { type: 'button', className: 'x', textContent: '×', title: `Remove face ${groupName(i)}`, ariaLabel: `Remove face ${groupName(i)}`, onclick: e => { e.stopPropagation(); removeGroup(i); } }));
+      c.onclick = () => selectGroup(i); c.onkeydown = e => { if (e.target === c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectGroup(i); } };
+      return c;
+    }));
+  const [hint, more] = !state.target ? ['Default settings', 'Choose a target, then click its faces (or choose a face group under it) to give each its own settings.']
+    : g >= 0 ? [`Face ${groupName(g)} · ${SECTIONS.some(sec => sec.group && overridden(sec, g)) ? 'custom' : 'inherits defaults'}`, 'Switch a section on to choose its own settings; everything else follows the defaults. Select Default to go back.']
+      : painted() ? ['Default settings', 'What every face follows unless it chose its own. Select a face above to customize it.']
+        : ['Default settings', 'Click a face in the picture to give it settings of its own. Until then, these are what every face gets.'];
+  ui.hint.textContent = hint; ui.hint.title = more;
+  renderPool();
+  ui.status.className = 'status-line' + (faces.error ? ' error' : '');
+  ui.status.textContent = faces.error || (faces.busy ? 'Looking for faces…' : '');
+}
+function renderFaces() {
+  if (faces.sel >= painted()) faces.sel = -1;
+  renderSourceFaces();
+  renderTargetFaces();
+  renderStageFaces();
+  renderFacesSection();
+}
 
 /* ---------- run + queue ---------- */
 function renderRun() {
@@ -917,5 +1442,5 @@ function connect() {
   es.onopen = syncSettings;
 }
 
-function render() { refreshers.forEach(f => f()); renderThumbs(); renderStage(); renderRun(); renderCam(); }
+function render() { refreshers.forEach(f => f()); renderThumbs(); renderStage(); renderRun(); renderCam(); scheduleFaces(); }
 buildControls(); wireDrop('source'); wireDrop('target'); render(); connect();

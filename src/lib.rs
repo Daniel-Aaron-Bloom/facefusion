@@ -10,6 +10,7 @@ mod audio;
 mod benchmark;
 mod blank;
 mod cache;
+mod casting;
 mod client_id;
 mod config;
 mod content_analyser;
