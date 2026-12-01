@@ -4,6 +4,16 @@ const RUNTIME = window.RUNTIME || { execution_providers: ['cpu'], device_provide
 /* Every interaction updates the DOM synchronously from local state.
    The server is told afterwards (fire-and-forget); nothing here awaits it. */
 
+// crypto.randomUUID only exists in secure contexts (https/localhost); getRandomValues works everywhere.
+const uuid = () => {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40; // version 4
+  b[8] = (b[8] & 0x3f) | 0x80; // RFC 4122 variant
+  const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+};
+
 const DEFAULTS = {
   processors: ['face_swapper'],
   face_detector_model: 'yolo_face', face_detector_size: '640x640', face_detector_score: 0.5, face_detector_margin: [0, 0, 0, 0], face_detector_angles: [0],
@@ -303,7 +313,7 @@ function addFile(kind, file) {
   const isVideo = file.type.startsWith('video/') || isVideoName(file.name);
   const isAudio = file.type.startsWith('audio/') || isAudioName(file.name);
   if (!(file.type.startsWith('image/') || (kind === 'target' && isVideo) || (kind === 'source' && isAudio))) return;
-  const item = { id: crypto.randomUUID(), name: file.name, url: URL.createObjectURL(file), progress: 0, done: false, error: null, isVideo: kind === 'target' && isVideo, isAudio: kind === 'source' && isAudio, video: null };
+  const item = { id: uuid(), name: file.name, url: URL.createObjectURL(file), progress: 0, done: false, error: null, isVideo: kind === 'target' && isVideo, isAudio: kind === 'source' && isAudio, video: null };
   if (item.isAudio) state.sources = state.sources.filter(s => !s.isAudio);   // one audio track at a time
   if (kind === 'target') {
     if (state.target) URL.revokeObjectURL(state.target.url);
@@ -499,7 +509,7 @@ function renderRun() {
     : state.readiness ? 'Ready' : '';
 }
 $('#run').onclick = () => {
-  const job = { id: crypto.randomUUID(), source_ids: sourcesUsed().map(s => s.id), target_id: state.target.id, settings: structuredClone(state.settings) };
+  const job = { id: uuid(), source_ids: sourcesUsed().map(s => s.id), target_id: state.target.id, settings: structuredClone(state.settings) };
   state.jobs.push({ id: job.id, status: 'queued', progress: 0, message: 'queued', output: null, error: null, name: state.target.name });
   renderQueue();
   fetch('/api/jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(job) }).catch(() => {
