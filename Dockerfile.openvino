@@ -1,0 +1,38 @@
+# Runtime image for the Linux Intel build (OpenVINO, x86_64 only). It does not compile anything: the release workflow
+# builds the binary on a native runner and unpacks it into dist/linux-amd64.
+#
+#   docker run --rm --device /dev/dri --group-add "$(getent group render | cut -d: -f3)" \
+#     -p 127.0.0.1:7860:7860 -v facefusion:/data ghcr.io/daniel-aaron-bloom/facefusion:latest-openvino
+#
+# --device /dev/dri hands the Intel GPU to the container; the group lets it open the render node. Without a GPU the
+# OpenVINO provider is skipped and the CPU is used.
+# Models, jobs and outputs live in /data. There is no VOLUME on purpose: mount one (as above) to keep the downloaded
+# models between runs, or leave it out for a throwaway container. The server has no authentication, so publish the port
+# to localhost only.
+# The prebuilt ONNX Runtime provider links against OpenVINO's ABI-versioned libraries (libopenvino.so.2641 is 2026.4.1), so
+# OPENVINO_VERSION has to match the one the ort crate downloads. The PyPI wheel is just the runtime libraries, CPU, GPU
+# and NPU plugins included, and is the one source that is not blocked for automated downloads. The GPU needs the Intel
+# OpenCL driver; Ubuntu 24.04 ships an old one, so very new GPUs (Arc B-series, Lunar Lake) may need a newer driver.
+# Ubuntu 24.04 matches the runner the binary is built on (it needs glibc 2.39 and the GCC 13 C++ runtime).
+ARG OPENVINO_VERSION=2026.4.1
+
+FROM python:3.12-slim AS openvino
+ARG OPENVINO_VERSION
+RUN pip install --no-cache-dir --target /wheel "openvino==${OPENVINO_VERSION}"
+
+FROM ubuntu:24.04
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg ca-certificates intel-opencl-icd \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=openvino /wheel/openvino/libs/ /opt/openvino/
+ENV LD_LIBRARY_PATH=/opt/openvino
+
+ARG TARGETARCH
+COPY dist/linux-${TARGETARCH}/ /opt/facefusion/
+
+ENV FACEFUSION_ADDR=0.0.0.0:7860
+WORKDIR /data
+EXPOSE 7860
+ENTRYPOINT ["/opt/facefusion/facefusion"]

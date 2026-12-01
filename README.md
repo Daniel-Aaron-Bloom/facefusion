@@ -32,15 +32,35 @@ for video and the webcam output.
 
 Unpack, then run `./facefusion` (`facefusion.exe`) from the folder where models, jobs and outputs should live; they are
 created next to where you start it. The `.deb` installs `/usr/bin/facefusion` and depends on `ffmpeg`.
-Container (Linux CPU, `amd64` and `arm64`; the server has no authentication, so publish the port to localhost only):
+The GPU builds are separate downloads because the prebuilt ONNX Runtime comes in fixed sets (see *Execution providers*);
+`facefusion --version` and `--help` work everywhere.
+
+### Docker
+
+Images are published to GHCR as `ghcr.io/daniel-aaron-bloom/facefusion`, one per accelerator family. The server has no
+authentication, so always publish the port to localhost only. Models, jobs and outputs live in `/data`; mount a volume there
+(`-v facefusion:/data`) to keep the downloaded models between runs, or leave it out for a throwaway container.
+
+| image | tag | platforms | run it with |
+| --- | --- | --- | --- |
+| CPU | `latest`, `latest-cpu` | `amd64`, `arm64` | |
+| NVIDIA (CUDA 13, cuDNN 9, TensorRT 10) | `latest-cuda` | `amd64`, `arm64` | `--gpus all` (needs the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) and a current driver on the host) |
+| Intel (OpenVINO) | `latest-openvino` | `amd64` | `--device /dev/dri --group-add "$(getent group render \| cut -d: -f3)"` |
 
 ```
 docker run --rm -p 127.0.0.1:7860:7860 -v facefusion:/data ghcr.io/daniel-aaron-bloom/facefusion:latest
+docker run --rm --gpus all -p 127.0.0.1:7860:7860 -v facefusion:/data ghcr.io/daniel-aaron-bloom/facefusion:latest-cuda
 ```
 
-Tags: `latest` and `<version>` (plus `<major>.<minor>`) for releases, `<version>` only for pre-releases. The image is
-based on Ubuntu 24.04 and holds the Linux CPU build; GPU builds run from the archives. Models, jobs and outputs live in the `/data` volume. The GPU builds are separate downloads because the prebuilt ONNX
-Runtime comes in fixed sets (see *Execution providers*); `facefusion --version` and `--help` work everywhere.
+Releases are tagged `<version>` and `<major>.<minor>` as well, with the variant as a suffix (`1.2.3-cuda`, `1.2-openvino`);
+the CPU image also keeps the plain `1.2.3` and `1.2`. Pre-releases only get `<version>` tags. `dev` tags come from manual
+workflow runs that publish. All images are based on Ubuntu 24.04 (the NVIDIA one on NVIDIA's CUDA image) and hold exactly the
+matching archive from the release.
+
+There is no AMD image: ROCm with MIGraphX is about 13 GB installed. Use the `…-linux-x86_64-migraphx` archive on a machine with
+ROCm 7 (it needs `libamdhip64.so.7` and `libmigraphx_c.so.3`). The Intel image ships the OpenVINO 2026.4.1 runtime and the
+Ubuntu OpenCL driver, which is too old for the newest Intel GPUs (Arc B-series, Lunar Lake): those need the archive plus a
+current compute runtime on the host.
 
 ### Building from source
 
@@ -393,7 +413,7 @@ git tag v0.2.0 && git push origin v0.2.0
 ```
 
 The workflow refuses a tag that does not match `Cargo.toml`. It tests and packages every platform and accelerator family
-(see *Downloads*), builds the Debian packages, publishes the multi-architecture container image to GHCR, and only then creates
+(see *Downloads*), builds the Debian packages, publishes the container images (CPU, CUDA, OpenVINO) to GHCR, and only then creates
 the GitHub release with all files, `SHA256SUMS` and generated notes; a tag with a suffix (`v0.2.0-rc1`) is marked as a pre-release.
 *Actions → release → Run workflow* does the same builds without publishing a release and without pushing the image
 (the packages stay available as workflow artifacts), which is the way to check a change to the workflow itself.
