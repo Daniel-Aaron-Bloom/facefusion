@@ -190,6 +190,14 @@ const SECTIONS = [
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const resetButton = (title, onclick, className = 'reset') => el('button', { type: 'button', className, title, ariaLabel: title, textContent: className === 'reset' ? '↺' : 'Reset', onclick });
+/** A reset button after a standalone slider (not part of the settings); it greys out while the slider sits at `initial`. */
+function addSliderReset(input, initial) {
+  const b = resetButton('Reset to default', () => { input.value = initial; input.dispatchEvent(new Event('input')); });
+  const sync = () => { b.disabled = parseFloat(input.value) === initial; };
+  input.addEventListener('input', sync);
+  input.after(b); sync();
+}
 
 /* ---------- state ---------- */
 const state = {
@@ -216,8 +224,11 @@ const cam = {
 
 /* ---------- settings: instant locally, synced in the background ---------- */
 let syncTimer = 0;
-function setSetting(k, v) {
-  state.settings[k] = v;
+const setSetting = (k, v) => setSettings({ [k]: v });
+const isDefault = k => JSON.stringify(state.settings[k]) === JSON.stringify(DEFAULTS[k]);
+const defaultsFor = keys => Object.fromEntries(keys.map(k => [k, structuredClone(DEFAULTS[k])]));
+function setSettings(patch) {
+  Object.assign(state.settings, patch);
   const swapper = SWAPPERS[state.settings.face_swapper_model];
   if (!swapper.includes(state.settings.face_swapper_pixel_boost)) state.settings.face_swapper_pixel_boost = swapper[0];
   const sizes = DETECTORS[state.settings.face_detector_model];
@@ -240,13 +251,16 @@ function buildControls() {
   const root = $('#controls');
   for (const section of SECTIONS) {
     const box = el('div', { className: 'fields' });
-    const details = el('details', { open: !!section.open }, el('summary', {}, section.title), box);
+    const boxReset = resetButton('Reset this box to its initial values', e => { e.preventDefault(); e.stopPropagation(); setSettings(defaultsFor(section.fields.map(f => f.k))); }, 'reset box');
+    const details = el('details', { open: !!section.open }, el('summary', {}, el('span', { className: 'title', textContent: section.title }), boxReset), box);
     root.append(details);
+    refreshers.push(() => { boxReset.disabled = section.fields.every(f => isDefault(f.k)); });
     if (section.show) refreshers.push(() => { details.hidden = !section.show(state.settings); });
     for (const f of section.fields) {
       const wrap = el('div', { className: 'field' });
       const out = el('b');
-      const head = el('label', {}, el('span', {}, f.label), out);
+      const head = el('div', { className: 'field-head' }, el('label', {}, el('span', {}, f.label), out));
+      let reset = null;
       const id = 'f-' + f.k;
       let input, refresh;
       if (f.type === 'select') {
@@ -259,6 +273,7 @@ function buildControls() {
         };
       } else if (f.type === 'range') {
         input = el('input', { id, type: 'range', min: f.min, max: f.max, step: f.step });
+        reset = resetButton('Reset to default', () => setSetting(f.k, structuredClone(DEFAULTS[f.k])));
         input.oninput = () => setSetting(f.k, parseFloat(input.value));
         if (DEFAULTS[f.k] === null) { input.title = 'Double-click to turn off'; input.ondblclick = () => setSetting(f.k, null); }
         refresh = s => { input.value = s[f.k] ?? f.min; out.textContent = s[f.k] ?? 'off'; };
@@ -280,6 +295,7 @@ function buildControls() {
         refresh = s => chips.forEach((c, i) => { const on = s[f.k].includes(f.options[i]); c.classList.toggle('on', on); c.setAttribute('aria-checked', on); });
       } else if (f.type === 'ints4') {
         input = el('div', { className: 'chips' });
+        reset = resetButton('Reset to default', () => setSetting(f.k, structuredClone(DEFAULTS[f.k])));
         const boxes = [0, 1, 2, 3].map(i => {
           const r = el('input', { type: 'range', min: 0, max: f.max, step: 1, ariaLabel: String(i + 1) });
           r.oninput = () => { const p = [...state.settings[f.k]]; p[i] = parseInt(r.value, 10); setSetting(f.k, p); };
@@ -288,9 +304,10 @@ function buildControls() {
         input.style.display = 'grid'; input.style.gap = '4px'; input.append(...boxes);
         refresh = s => { boxes.forEach((r, i) => r.value = s[f.k][i]); out.textContent = s[f.k].join(' · '); };
       }
+      if (reset) head.append(reset);
       wrap.append(head, input);
       box.append(wrap);
-      refreshers.push(() => { wrap.hidden = f.show ? !f.show(state.settings) : false; refresh(state.settings); });
+      refreshers.push(() => { wrap.hidden = f.show ? !f.show(state.settings) : false; refresh(state.settings); if (reset) reset.disabled = isDefault(f.k); });
     }
   }
   refreshers.forEach(f => f());
@@ -337,15 +354,23 @@ function addFile(kind, file) {
 }
 function removeSource(id) { state.sources = state.sources.filter(s => s.id !== id); render(); schedulePreview(); camSync(); }
 
+function removeTarget() {
+  if (!state.target) return;
+  URL.revokeObjectURL(state.target.url);
+  state.target = null; state.preview = null; state.frame = 0; state.view = 'target'; state.userPickedTarget = false;
+  setSettings({ trim_frame_start: null, trim_frame_end: null, reference_frame_number: 0 });   // also refreshes the controls, cancels the preview and syncs
+  render();
+}
+
 function renderThumbs() {
-  const fill = (host, items, removable) => host.replaceChildren(...items.map(it => {
+  const fill = (host, items, remove) => host.replaceChildren(...items.map(it => {
     const t = el('div', { className: 'thumb' + (it.done ? ' done' : ''), title: it.error || it.name }, it.isAudio ? el('div', { className: 'audio-tile', textContent: '♪ ' + it.name }) : it.isVideo ? el('video', { src: it.url + '#t=0.1', muted: true, preload: 'metadata' }) : el('img', { src: it.url, alt: it.name }), el('div', { className: 'up' }));
     $('.up', t).style.width = (it.progress * 100) + '%';
-    if (removable) { const b = el('button', { textContent: '×', ariaLabel: 'Remove ' + it.name }); b.onclick = e => { e.stopPropagation(); removeSource(it.id); }; t.append(b); }
+    const b = el('button', { textContent: '×', ariaLabel: 'Remove ' + it.name }); b.onclick = e => { e.stopPropagation(); remove(it); }; t.append(b);
     return t;
   }));
-  fill($('#thumbs-source'), state.sources, true);
-  fill($('#thumbs-target'), state.target ? [state.target] : [], false);
+  fill($('#thumbs-source'), state.sources, it => removeSource(it.id));
+  fill($('#thumbs-target'), state.target ? [state.target] : [], removeTarget);
 }
 
 function wireDrop(kind) {
@@ -747,6 +772,7 @@ function camSync() {
   $('#cam-resolution').onchange = e => { o.resolution = e.target.value; camSave(); };
   $('#cam-mode').onchange = e => { o.mode = e.target.value; camSave(); };
   $('#cam-fps').oninput = e => { o.fps = parseInt(e.target.value, 10); $('#cam-fps-label').textContent = o.fps; camSave(); };
+  addSliderReset($('#cam-fps'), 30);
   $('#cam-start').onclick = startCam;
   $('#cam-stop').onclick = stopCam;
   camListDevices();
@@ -846,6 +872,7 @@ const BENCH_RES = ['240p', '360p', '540p', '720p', '1080p', '1440p', '2160p'];
     host.append(chip);
   });
   $('#bench-cycles').oninput = e => { $('#bench-cycles-label').textContent = e.target.value; };
+  addSliderReset($('#bench-cycles'), 3);
   $('#bench-start').onclick = async () => {
     try {
       await api('POST', '/api/benchmark', { settings: structuredClone(state.settings), resolutions: state.benchRes, cycles: parseInt($('#bench-cycles').value, 10), mode: $('#bench-mode').value });
