@@ -6,7 +6,7 @@ use crate::{
     unit_id::UnitId,
 };
 use anyhow::{Context, Result, anyhow};
-use ort::value::Tensor;
+use ort::value::{DynValue, Tensor, TensorElementType};
 
 pub struct Input<'a> {
     pub name: &'a str,
@@ -95,19 +95,29 @@ pub fn input_shape(engine: &Engine, unit: &UnitId, key: FileKey, name: &str) -> 
         .ok_or_else(|| anyhow!("{unit}/{key} has no tensor input {name}"))
 }
 
-/// Run a model whose outputs are float tensors (nearly all of them).
+/// Run a model whose outputs are float tensors (nearly all of them). A few models (ben_2) declare half precision
+/// outputs, those are widened to `f32`.
 pub fn run(
     engine: &Engine,
     unit: &UnitId,
     key: FileKey,
     inputs: Vec<Input>,
 ) -> Result<Vec<Output>> {
-    execute(engine, unit, key, inputs, |value| {
-        let (shape, data) = value.try_extract_tensor::<f32>()?;
-        Ok(Output {
+    execute(engine, unit, key, inputs, float_output)
+}
+
+fn float_output(value: &DynValue) -> ort::Result<Output> {
+    if value.dtype().tensor_type() == Some(TensorElementType::Float16) {
+        let (shape, data) = value.try_extract_tensor::<half::f16>()?;
+        return Ok(Output {
             shape: shape.to_vec(),
-            data: data.to_vec(),
-        })
+            data: data.iter().map(|v| v.to_f32()).collect(),
+        });
+    }
+    let (shape, data) = value.try_extract_tensor::<f32>()?;
+    Ok(Output {
+        shape: shape.to_vec(),
+        data: data.to_vec(),
     })
 }
 
@@ -128,7 +138,7 @@ fn execute<T>(
     unit: &UnitId,
     key: FileKey,
     inputs: Vec<Input>,
-    extract: impl Fn(&ort::value::DynValue) -> ort::Result<T>,
+    extract: impl Fn(&DynValue) -> ort::Result<T>,
 ) -> Result<Vec<T>> {
     let pool = pool(engine, unit, key)?;
     let mut session = pool.lock();
