@@ -6,7 +6,7 @@
 //!
 //! The prebuilt ONNX Runtime binaries come in fixed sets, so one build cannot contain every provider, see the README.
 
-use crate::{options::ExecutionProvider, registry::Precision};
+use crate::{options::ExecutionProvider, registry::Precision, tensorrt::Level};
 use ort::ep;
 // only the accelerators have an availability check to call
 #[cfg(any(
@@ -110,8 +110,7 @@ pub fn cudnn_exhaustive_search(gpu_names: &[String]) -> bool {
 }
 
 /// Names of the NVIDIA GPUs (`nvidia-smi`), empty when there is none.
-#[cfg_attr(not(feature = "cuda"), allow(dead_code))]
-fn nvidia_gpu_names() -> &'static [String] {
+pub fn nvidia_gpu_names() -> &'static [String] {
     static NAMES: OnceLock<Vec<String>> = OnceLock::new();
     NAMES.get_or_init(|| {
         std::process::Command::new("nvidia-smi")
@@ -131,7 +130,8 @@ fn nvidia_gpu_names() -> &'static [String] {
 }
 
 /// The providers for one session, in order. `precision` only matters to CoreML (half precision models run as ML
-/// Programs on CPU+GPU). Caches (compiled CoreML models, TensorRT engines) live under `cache_dir`.
+/// Programs on CPU+GPU), `level` only to TensorRT (how hard it searches for fast kernels while building an engine).
+/// Caches (compiled CoreML models, TensorRT engines) live under `cache_dir`.
 // (a build without the providers that read an argument leaves it unused; a CPU-only build pushes nothing before the CPU)
 #[cfg_attr(
     not(any(
@@ -154,6 +154,7 @@ pub fn build(
     )]
     cache_dir: &Path,
     #[cfg_attr(not(target_os = "macos"), allow(unused_variables))] precision: Precision,
+    #[cfg_attr(not(feature = "tensorrt"), allow(unused_variables))] level: Level,
 ) -> Vec<ep::ExecutionProviderDispatch> {
     let mut providers: Vec<ep::ExecutionProviderDispatch> = Vec::new();
     #[cfg_attr(
@@ -185,15 +186,21 @@ pub fn build(
             }
             #[cfg(feature = "tensorrt")]
             ExecutionProvider::Tensorrt => {
+                // a build that is allowed to take more than this would crowd out the models that are running
+                const WORKSPACE: usize = 1 << 30;
                 let mut trt = ep::TensorRT::default()
                     .with_device_id(device)
-                    .with_builder_optimization_level(4);
+                    .with_max_workspace_size(WORKSPACE)
+                    .with_builder_optimization_level(level.optimization());
                 let cache = cache_dir.join("tensorrt");
                 if std::fs::create_dir_all(&cache).is_ok() {
                     let cache = cache.to_string_lossy().to_string();
+                    // one engine file per model and level (the cache does not know the level), one timing cache for
+                    // all: what a build learns about the GPU's kernels speeds up the next one
                     trt = trt
                         .with_engine_cache(true)
                         .with_engine_cache_path(&cache)
+                        .with_engine_cache_prefix(level.prefix())
                         .with_timing_cache(true)
                         .with_timing_cache_path(&cache);
                 }
@@ -332,6 +339,9 @@ mod tests {
         assert!(available().contains(&Cpu));
         assert_eq!(available().last(), Some(&Cpu));
         // one dispatch per accelerator plus the CPU; with nothing selected only the CPU
-        assert_eq!(build(&[], 0, Path::new("."), Precision::Single).len(), 1);
+        assert_eq!(
+            build(&[], 0, Path::new("."), Precision::Single, Level::Fast).len(),
+            1
+        );
     }
 }

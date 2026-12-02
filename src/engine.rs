@@ -5,6 +5,7 @@ use crate::{
     onnx_init,
     options::{ExecutionProvider, FileKey},
     registry::Unit,
+    tensorrt::{Level, Tracker},
     unit_id::UnitId,
 };
 use anyhow::{Context, Result};
@@ -13,9 +14,10 @@ use ort::{
     environment::Environment,
     ep,
     session::{
-        Session,
+        Session, SessionInputValue,
         builder::{AutoDevicePolicy, SessionBuilder},
     },
+    value::{Tensor, TensorElementType},
 };
 use parking_lot::RwLock;
 use safe_manually_drop::{DropManually, SafeManuallyDrop};
@@ -155,6 +157,16 @@ pub struct Engine {
     /// Weights read straight out of model files (see [`Engine::last_initializer`]).
     initializers: Cache<PathBuf, Arc<onnx_init::Tensor>>,
     selected: RwLock<Selection>,
+    /// Which TensorRT engines exist and which models were used before.
+    tensorrt: Tracker,
+}
+
+/// The sessions of a unit's files, built but not yet in use (see [`Engine::build_unit`]).
+pub struct Loaded {
+    pools: Vec<(FileKey, SessionPool)>,
+    /// Every engine could be built in advance (the model has no input whose size is only known at run time), so this
+    /// build is the whole price: a model that is not [`warmable`](Self::warmable) compiles on its first inference.
+    pub warmable: bool,
 }
 
 impl Engine {
@@ -164,10 +176,11 @@ impl Engine {
             .with_context(|| format!("cannot create {}", cache_dir.display()))?;
         Ok(Self {
             env,
-            cache_dir,
             cpu_only,
             sessions: RwLock::new(HashMap::new()),
             initializers: Cache::new(4),
+            tensorrt: Tracker::new(&cache_dir.join("tensorrt")),
+            cache_dir,
             selected: RwLock::new(Selection {
                 providers: default_providers(),
                 device_id: 0,
@@ -194,7 +207,7 @@ impl Engine {
 
     /// The providers `unit`'s sessions are built with. Half precision models are told apart because CoreML runs those
     /// as ML Programs on CPU+GPU.
-    fn providers(&self, unit: &Unit) -> Vec<ep::ExecutionProviderDispatch> {
+    fn providers(&self, unit: &Unit, level: Level) -> Vec<ep::ExecutionProviderDispatch> {
         if unit.id.module().cpu_only() || self.cpu_only {
             return vec![ep::CPU::default().build()];
         }
@@ -202,44 +215,128 @@ impl Engine {
             providers,
             device_id,
         } = &*self.selected.read();
-        crate::providers::build(providers, *device_id, &self.cache_dir, unit.precision())
+        crate::providers::build(
+            providers,
+            *device_id,
+            &self.cache_dir,
+            unit.precision(),
+            level,
+        )
+    }
+
+    fn device_id(&self) -> u32 {
+        self.selected.read().device_id
+    }
+
+    /// Whether `unit` runs on TensorRT, which compiles every model before it can run it.
+    pub fn tensorrt_in_use(&self, unit: &Unit) -> bool {
+        !(unit.id.module().cpu_only() || self.cpu_only)
+            && self
+                .selected
+                .read()
+                .providers
+                .contains(&ExecutionProvider::Tensorrt)
+    }
+
+    /// The level a load of `unit` starts with: the tuned engine if it exists, else the fast one. `None` when the
+    /// model does not run on TensorRT.
+    pub fn best_level(&self, unit: &Unit, dir: &Path) -> Option<Level> {
+        self.tensorrt_in_use(unit).then(|| {
+            if self.is_built(unit, dir, Level::Tuned) {
+                Level::Tuned
+            } else {
+                Level::Fast
+            }
+        })
+    }
+
+    /// Whether a load of `unit` at `level` finds the TensorRT engine ready instead of compiling it.
+    pub fn is_built(&self, unit: &Unit, dir: &Path, level: Level) -> bool {
+        self.tensorrt.is_built(unit, dir, self.device_id(), level)
+    }
+
+    /// The models that were loaded on this machine before.
+    pub fn used_units(&self) -> Vec<UnitId> {
+        self.tensorrt.used()
     }
 
     /// Blocking: parse the model and build `copies` sessions (see [`SessionPool`]; at most [`MAX_COPIES`], at least
-    /// one) of every file of the unit.
+    /// one) of every file of the unit, and put them in use.
     pub fn load_unit(&self, unit: &Unit, dir: &Path, copies: usize) -> Result<()> {
+        let level = self.best_level(unit, dir);
+        let loaded = self.build_unit(unit, dir, copies, level)?;
+        self.install_unit(unit, loaded);
+        Ok(())
+    }
+
+    /// Blocking: build the sessions of every file of the unit without using them yet. With `level`, TensorRT compiles
+    /// (or finds in its cache) the engines at that level, and a model whose input sizes are only known at run time is
+    /// run once on zeros so that the engine exists before the first frame.
+    pub fn build_unit(
+        &self,
+        unit: &Unit,
+        dir: &Path,
+        copies: usize,
+        level: Option<Level>,
+    ) -> Result<Loaded> {
         let copies = copies.clamp(1, MAX_COPIES);
+        let (mut accelerated, mut warmable) = (true, true);
+        if let Some(level) = level.filter(|&l| !self.is_built(unit, dir, l)) {
+            tracing::info!(
+                "{}: compiling the {level} TensorRT engine; this happens once and can take minutes",
+                unit.id
+            );
+        }
+        let mut pools = Vec::with_capacity(unit.files.len());
         for file in &unit.files {
             let path = dir.join(&file.source_path);
-            let mut pool = Vec::with_capacity(copies);
+            let mut sessions = Vec::with_capacity(copies);
             for _ in 0..copies {
-                let session = match self.build(&path, self.providers(unit)) {
-                    Ok(session) => session,
-                    Err(first) => {
-                        // An accelerator that cannot compile a graph (CoreML does this for some ops) must not
-                        // make the model unusable: retry on the CPU.
-                        tracing::warn!(
-                            "{}: accelerated load failed ({first}); retrying on CPU",
-                            path.display()
-                        );
-                        self.build(&path, vec![ep::CPU::default().build()])
-                            .map_err(|e| {
-                                anyhow::anyhow!(
-                                    "loading {}: {e} (accelerated attempt: {first})",
-                                    path.display()
-                                )
-                            })?
-                    }
-                };
-                pool.push(session);
+                let mut session =
+                    match self.build(&path, self.providers(unit, level.unwrap_or(Level::Fast))) {
+                        Ok(session) => session,
+                        Err(first) => {
+                            // An accelerator that cannot compile a graph (CoreML does this for some ops) must not
+                            // make the model unusable: retry on the CPU.
+                            tracing::warn!(
+                                "{}: accelerated load failed ({first}); retrying on CPU",
+                                path.display()
+                            );
+                            accelerated = false;
+                            self.build(&path, vec![ep::CPU::default().build()])
+                                .map_err(|e| {
+                                    anyhow::anyhow!(
+                                        "loading {}: {e} (accelerated attempt: {first})",
+                                        path.display()
+                                    )
+                                })?
+                        }
+                    };
+                if level.is_some() && accelerated {
+                    warmable &= warm_up(&mut session, &unit.id);
+                }
+                sessions.push(session);
             }
-            self.sessions
-                .write()
-                .entry(unit.id.clone())
-                .or_default()
-                .insert(file.key, Arc::new(SessionPool::new(pool)));
+            pools.push((file.key, SessionPool::new(sessions)));
         }
-        Ok(())
+        if let Some(level) = level.filter(|_| accelerated) {
+            self.tensorrt.remember(&unit.id);
+            // an engine that only exists after the first frame is not worth swapping in for the fast one
+            if level == Level::Fast || warmable {
+                self.tensorrt.mark_built(unit, dir, self.device_id(), level);
+            }
+        }
+        Ok(Loaded { pools, warmable })
+    }
+
+    /// Use the sessions of `loaded` for `unit` from now on. Callers that are already running keep the sessions they
+    /// have until they are done with them.
+    pub fn install_unit(&self, unit: &Unit, loaded: Loaded) {
+        let mut sessions = self.sessions.write();
+        let files = sessions.entry(unit.id.clone()).or_default();
+        for (key, pool) in loaded.pools {
+            files.insert(key, Arc::new(pool));
+        }
     }
 
     fn build(&self, path: &Path, providers: Vec<ep::ExecutionProviderDispatch>) -> Result<Session> {
@@ -270,6 +367,54 @@ impl Engine {
 
     pub fn unload_unit(&self, unit: &Unit) {
         self.sessions.write().remove(&unit.id);
+    }
+}
+
+/// Run `session` once on zeros when an input's size is not fixed, because TensorRT compiles such a model on its first
+/// inference, not when the session is created. The batch (a leading dynamic dimension) is 1, which is what the
+/// processors send. Returns whether the engine is now built: `false` for a model with another dynamic dimension (an
+/// image of any size, say) or an input that is not a float tensor, whose size is only known when it is used.
+fn warm_up(session: &mut Session, unit: &UnitId) -> bool {
+    let mut feeds: Vec<(String, SessionInputValue<'static>)> = Vec::new();
+    let mut dynamic = false;
+    for input in session.inputs() {
+        let Some(mut shape) = input.dtype().tensor_shape().map(|s| s.to_vec()) else {
+            return false;
+        };
+        dynamic |= shape.iter().any(|&d| d < 0);
+        if let Some(batch) = shape.first_mut().filter(|d| **d < 0) {
+            *batch = 1;
+        }
+        if shape.iter().any(|&d| d < 0) {
+            return false;
+        }
+        let len = shape.iter().map(|&d| d as usize).product();
+        let value: SessionInputValue<'static> = match input.dtype().tensor_type() {
+            Some(TensorElementType::Float32) => {
+                match Tensor::from_array((shape, vec![0f32; len])) {
+                    Ok(t) => t.into(),
+                    Err(_) => return false,
+                }
+            }
+            Some(TensorElementType::Float64) => {
+                match Tensor::from_array((shape, vec![0f64; len])) {
+                    Ok(t) => t.into(),
+                    Err(_) => return false,
+                }
+            }
+            _ => return false,
+        };
+        feeds.push((input.name().to_string(), value));
+    }
+    if !dynamic {
+        return true;
+    }
+    match session.run(feeds) {
+        Ok(_) => true,
+        Err(e) => {
+            tracing::warn!("{unit}: the warm-up run failed ({e}); the model compiles on first use");
+            false
+        }
     }
 }
 

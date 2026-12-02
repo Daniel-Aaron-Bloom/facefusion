@@ -110,7 +110,7 @@ few fixed sets, so a build can contain one *family*:
 | provider | prebuilt for | the machine needs | what is configured |
 | --- | --- | --- | --- |
 | `cuda` | Linux x86_64 / aarch64, Windows x86_64 | NVIDIA driver, CUDA 13 runtime, cuDNN 9 | device; exhaustive cuDNN convolution search, except the heuristic one on GeForce GTX 1630 / 1650 / 1660 (detected with `nvidia-smi`) |
-| `tensorrt` | same builds as `cuda` (they ship together) | the above plus TensorRT 10 | device; engine and timing caches in `.caches/tensorrt`, optimisation level 4 |
+| `tensorrt` | same builds as `cuda` (they ship together) | the above plus TensorRT 10 | device; engine and timing caches in `.caches/tensorrt`. The first load of a model compiles a quick engine (optimisation level 0, shown as "compiling"); a level 3 engine is built in the background, one build at a time, and swapped in when done. Models used before are built ahead of time on the next start. Models whose input size is only known at run time compile on their first frame and stay on the quick engine |
 | `directml` | Windows x86_64 / aarch64 | a DirectX 12 GPU | device |
 | `openvino` | Linux x86_64, Windows x86_64 | the OpenVINO runtime, an Intel GPU | `GPU` / `GPU.<n>` for the device, FP32 |
 | `migraphx` | Linux x86_64 | ROCm with MIGraphX, an AMD GPU | device; compiled models are cached in `.caches/migraphx` (`ORT_MIGRAPHX_MODEL_CACHE_PATH`, unless you set it yourself) |

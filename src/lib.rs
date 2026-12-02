@@ -46,6 +46,7 @@ mod registry;
 pub mod server;
 pub mod settings;
 mod swapper;
+mod tensorrt;
 mod unit_id;
 mod uploads;
 mod video;

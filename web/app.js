@@ -1119,13 +1119,14 @@ function renderReadiness() {
   const total = r.required.length, ready = r.required.filter(u => u.phase === 'ready' || u.phase === 'released').length;
   btn.classList.toggle('ready', r.ready);
   btn.classList.toggle('failed', r.failed);
-  $('#readiness-label').textContent = r.failed ? 'Model failed' : r.ready ? 'Server ready' : `Loading models ${ready}/${total}`;
+  const compiling = r.required.some(u => u.phase === 'compiling'), tuning = r.required.some(u => u.tuning);
+  $('#readiness-label').textContent = r.failed ? 'Model failed' : r.ready ? (tuning ? 'Server ready · optimising models…' : 'Server ready') : `${compiling ? 'Compiling models for TensorRT' : 'Loading models'} ${ready}/${total}`;
   $('#meter-fill').style.width = Math.round(r.progress * 100) + '%';
   $('#readiness-pct').textContent = r.ready ? '' : Math.round(r.progress * 100) + '%';
   const detail = $('#readiness-detail');
   if (!detail.hidden) detail.replaceChildren(...r.required.map(u => {
     const mb = n => (n / 1048576).toFixed(0) + ' MB';
-    const text = u.phase === 'downloading' ? (u.total ? `${mb(u.downloaded)} / ${mb(u.total)}` : 'starting…') : u.phase === 'loading' ? 'loading…' : u.phase === 'released' ? 'freed, loads when needed' : u.phase;
+    const text = u.phase === 'downloading' ? (u.total ? `${mb(u.downloaded)} / ${mb(u.total)}` : 'starting…') : u.phase === 'loading' ? 'loading…' : u.phase === 'compiling' ? 'compiling for TensorRT, first run only…' : u.phase === 'ready' && u.tuning ? 'ready · optimising in the background…' : u.phase === 'released' ? 'freed, loads when needed' : u.phase;
     const row = el('div', { className: 'unit' }, el('span', { className: 'name', textContent: u.label }), el('span', { className: 'state ' + u.phase, textContent: text }));
     if (u.phase !== 'ready' && u.phase !== 'released') { const bar = el('div', { className: 'bar' }, el('i')); $('i', bar).style.width = Math.round(u.progress * 100) + '%'; row.append(bar); }
     if (u.error) row.append(el('div', { className: 'err', textContent: u.error }));
