@@ -3,10 +3,11 @@
 use crate::{
     engine::{Engine, SharedSession},
     options::FileKey,
+    residency::is_out_of_memory,
     unit_id::UnitId,
 };
 use anyhow::{Context, Result, anyhow};
-use ort::value::{DynValue, Tensor, TensorElementType};
+use ort::value::{DynValue, TensorElementType, TensorRef};
 
 pub struct Input<'a> {
     pub name: &'a str,
@@ -75,11 +76,9 @@ impl Output {
     }
 }
 
-/// The loaded model `key` of `unit`.
+/// The loaded model `key` of `unit` (loaded again first if it gave way to another model).
 fn pool(engine: &Engine, unit: &UnitId, key: FileKey) -> Result<SharedSession> {
-    engine
-        .session(unit, key)
-        .ok_or_else(|| anyhow!("model {unit}/{key} is not loaded"))
+    engine.pool(unit, key)
 }
 
 /// Whether a loaded model declares an input called `name` (models in one family differ in what they accept).
@@ -141,19 +140,42 @@ fn execute<T>(
     extract: impl Fn(&DynValue) -> ort::Result<T>,
 ) -> Result<Vec<T>> {
     let pool = pool(engine, unit, key)?;
+    // The device can run out of memory because other models hold it. Dropping one of those that are not running and
+    // trying again usually helps; what can be dropped is finite, so this ends.
+    let mut dropped = 0;
+    loop {
+        match run_once(&pool, unit, key, &inputs, &extract) {
+            Err(e) if is_out_of_memory(&format!("{e:#}")) && engine.free_memory_for(unit) => {
+                dropped += 1;
+                tracing::warn!(
+                    "{unit}/{key}: out of video memory, dropped another model ({dropped}) and trying again"
+                );
+            }
+            result => return result,
+        }
+    }
+}
+
+fn run_once<T>(
+    pool: &SharedSession,
+    unit: &UnitId,
+    key: FileKey,
+    inputs: &[Input],
+    extract: &impl Fn(&DynValue) -> ort::Result<T>,
+) -> Result<Vec<T>> {
     let mut session = pool.lock();
-    let mut named: Vec<(String, ort::session::SessionInputValue<'_>)> =
+    let mut named: Vec<(&str, ort::session::SessionInputValue<'_>)> =
         Vec::with_capacity(inputs.len());
     for Input { name, shape, data } in inputs {
         let value: ort::session::SessionInputValue<'_> = match data {
-            Data::F32(data) => Tensor::from_array((shape, data))
+            Data::F32(data) => TensorRef::from_array_view((shape.as_slice(), data.as_slice()))
                 .with_context(|| format!("{unit}: bad input {name}"))?
                 .into(),
-            Data::F64(data) => Tensor::from_array((shape, data))
+            Data::F64(data) => TensorRef::from_array_view((shape.as_slice(), data.as_slice()))
                 .with_context(|| format!("{unit}: bad input {name}"))?
                 .into(),
         };
-        named.push((name.to_string(), value));
+        named.push((name, value));
     }
     let outputs = session
         .run(named)

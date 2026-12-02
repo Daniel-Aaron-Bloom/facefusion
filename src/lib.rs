@@ -43,6 +43,7 @@ mod providers;
 pub mod ranged;
 mod readiness;
 mod registry;
+mod residency;
 pub mod server;
 pub mod settings;
 mod swapper;

@@ -180,6 +180,9 @@ pub fn build(
                 providers.push(
                     ep::CUDA::default()
                         .with_device_id(device)
+                        // grow the arena by what a run asks for, not to the next power of two (up to twice that):
+                        // what a model holds is what the engine plans video memory with
+                        .with_arena_extend_strategy(ep::ArenaExtendStrategy::SameAsRequested)
                         .with_conv_algorithm_search(search)
                         .build(),
                 );

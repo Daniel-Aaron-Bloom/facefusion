@@ -364,6 +364,9 @@ pub struct RuntimeOptions {
     pub download_providers: Vec<DownloadProvider>,
     /// When loaded models are freed after a job.
     pub video_memory_strategy: VideoMemoryStrategy,
+    /// How many MiB of video memory the models may take together; 0 asks the card how much is free (NVIDIA only, with
+    /// no limit anywhere else). When they do not fit, the ones used least recently are freed and loaded again when needed.
+    pub video_memory_limit: u32,
 }
 
 impl Default for RuntimeOptions {
@@ -373,6 +376,7 @@ impl Default for RuntimeOptions {
             execution_device_id: 0,
             download_providers: DownloadProvider::ALL.to_vec(),
             video_memory_strategy: VideoMemoryStrategy::Tolerant,
+            video_memory_limit: 0,
         }
     }
 }

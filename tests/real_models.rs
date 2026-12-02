@@ -141,7 +141,7 @@ async fn timed_with(
     settings: Settings,
     sources: Vec<PathBuf>,
     target: PathBuf,
-) {
+) -> String {
     prepared(app, &settings).await;
     let (app2, id) = (app.clone(), run_id(name));
     let started = Instant::now();
@@ -155,10 +155,20 @@ async fn timed_with(
     let seconds = started.elapsed().as_secs_f64();
     let out_name = out;
     let (digest, frames) = digest_of_frames(&app.work.outputs_dir().join(&out_name));
+    if let Ok(dir) = std::env::var("FACEFUSION_TEST_KEEP") {
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = name.replace(|c: char| !c.is_ascii_alphanumeric(), "-");
+        std::fs::copy(
+            app.work.outputs_dir().join(&out_name),
+            Path::new(&dir).join(format!("{file}.mp4")),
+        )
+        .unwrap();
+    }
     println!(
         "RESULT {name}: {seconds:.2}s, {frames} frames, digest {digest}, streams {}",
         streams_of(&app.work.outputs_dir().join(&out_name))
     );
+    digest
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -492,4 +502,60 @@ async fn lip_syncer_on_the_clip() {
         root().join(".assets/examples/target-240p.mp4"),
     )
     .await;
+}
+
+/// More stages than the video memory holds: the models that were used least recently give way and come back when they
+/// are needed, a video then goes through a batch of frames at a time, one stage after the other, and the pictures are
+/// the same as when everything fits. `FF_LIMIT` (MiB) sets how little memory there is.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "runs the real models and ffmpeg; needs .assets/models"]
+async fn a_video_is_the_same_when_the_models_do_not_all_fit() {
+    use serde_json::json;
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter("facefusion=info")
+        .try_init();
+    let app = app();
+    let limit: u64 = std::env::var("FF_LIMIT").map_or(1500, |v| v.parse().unwrap());
+    let sources = vec![root().join(".assets/examples/source.jpg")];
+    let target = root().join(".assets/examples/target-240p.mp4");
+    for tracked in [false, true] {
+        let settings = || {
+            let mut s = settings(json!({
+                "processors": ["face_swapper", "face_enhancer", "frame_enhancer"],
+                "frame_enhancer_model": "real_esrgan_x2_fp16",
+                "trim_frame_start": 20, "trim_frame_end": 32, "execution_thread_count": 2,
+            }));
+            if tracked {
+                s.selector.tracker_score = facefusion::ranged::Unit::of(0.3);
+                s.selector.target_frame_amount = 2;
+            }
+            s
+        };
+        app.work.engine.set_memory_limit(0);
+        app.readiness.reload_all();
+        if !tracked {
+            // CoreML runs some models slightly differently the first time a process loads them: not what is measured here
+            timed_with("warm-up", &app, settings(), sources.clone(), target.clone()).await;
+        }
+        let whole = timed_with(
+            &format!("everything fits (tracked: {tracked})"),
+            &app,
+            settings(),
+            sources.clone(),
+            target.clone(),
+        )
+        .await;
+        app.work.engine.set_memory_limit(limit);
+        app.readiness.reload_all(); // load everything again under the limit, as a new server would
+        let paged = timed_with(
+            &format!("limited to {limit} MiB (tracked: {tracked})"),
+            &app,
+            settings(),
+            sources.clone(),
+            target.clone(),
+        )
+        .await;
+        assert_eq!(whole, paged, "tracked: {tracked}");
+    }
+    app.work.engine.set_memory_limit(0);
 }

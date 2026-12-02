@@ -5,10 +5,13 @@ use crate::{
     onnx_init,
     options::{ExecutionProvider, FileKey},
     registry::Unit,
+    residency::{
+        self, Claim, Memory, MemoryProbe, NvidiaSmi, Resident, Turn, Turns, is_out_of_memory,
+    },
     tensorrt::{Level, Tracker},
     unit_id::UnitId,
 };
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use ort::{
     environment::Environment,
@@ -19,13 +22,16 @@ use ort::{
     },
     value::{Tensor, TensorElementType},
 };
-use parking_lot::RwLock;
+use parking_lot::{Mutex, RwLock};
 use safe_manually_drop::{DropManually, SafeManuallyDrop};
 use std::{
     collections::HashMap,
     ops::{Deref, DerefMut},
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 /// Two copies already take most of the speed-up (measured on a 270-frame swap: 6.8 s with one session and 4.5 s with
@@ -152,8 +158,21 @@ pub struct Engine {
     cache_dir: PathBuf,
     /// Pin every model to the CPU provider (debugging, exact comparisons).
     cpu_only: bool,
-    /// By unit, then by the key of the file in it. Nested, so that a lookup (per frame, per model) allocates nothing.
-    sessions: RwLock<HashMap<UnitId, HashMap<FileKey, SharedSession>>>,
+    /// The models that are loaded. By unit, then by the key of the file in it: nested, so that a lookup (per frame, per
+    /// model) allocates nothing.
+    sessions: RwLock<HashMap<UnitId, InUse>>,
+    /// How to load every model that was loaded since it was last freed on purpose, so that one that gave way to
+    /// another (see [`Engine::make_room`]) comes back by itself when it is asked for.
+    recipes: RwLock<HashMap<UnitId, Recipe>>,
+    /// Counts uses, for telling which model was used last.
+    clock: AtomicU64,
+    /// Held while a dropped model is loaded again: one at a time, and the second one that wants the same model finds it back.
+    paging: Mutex<()>,
+    /// Held while deciding what gives way for a load, so that two loads do not count on the same room.
+    room: Mutex<()>,
+    /// Under a limit, loads take turns from the start of the build to the install.
+    turns: Arc<Turns>,
+    memory: Memory,
     /// Weights read straight out of model files (see [`Engine::last_initializer`]).
     initializers: Cache<PathBuf, Arc<onnx_init::Tensor>>,
     selected: RwLock<Selection>,
@@ -161,9 +180,51 @@ pub struct Engine {
     tensorrt: Tracker,
 }
 
+/// A loaded unit: its sessions, and what it takes of the device's memory (as far as is known, see
+/// [`residency::estimate`]; 0 for a model that runs on the CPU).
+struct InUse {
+    files: HashMap<FileKey, SharedSession>,
+    bytes: u64,
+    last_used: AtomicU64,
+}
+
+impl InUse {
+    /// Nothing is running on any of its sessions (a running inference holds a clone of the pool).
+    fn is_idle(&self) -> bool {
+        self.files.values().all(|pool| Arc::strong_count(pool) == 1)
+    }
+}
+
+/// What [`Engine::make_room`] decided.
+struct Room {
+    turn: Option<Turn>,
+    claim: Option<Claim>,
+    /// How many sessions of each file to build.
+    copies: usize,
+    /// What the unit is expected to take of the device.
+    bytes: u64,
+}
+
+/// What it takes to load a unit again.
+#[derive(Clone)]
+struct Recipe {
+    unit: Unit,
+    dir: PathBuf,
+    copies: usize,
+}
+
 /// The sessions of a unit's files, built but not yet in use (see [`Engine::build_unit`]).
 pub struct Loaded {
     pools: Vec<(FileKey, SessionPool)>,
+    /// What the unit is expected to take of the device (0 for the CPU).
+    bytes: u64,
+    dir: PathBuf,
+    /// How many sessions of each file were asked for (fewer may have been built, when there was no room for more).
+    copies: usize,
+    /// Keeps other loads from counting on the room this one takes, until it is in use ([`Engine::install_unit`]).
+    claim: Option<Claim>,
+    /// Makes loads wait for this one to be in use (see [`Turns`]).
+    turn: Option<Turn>,
     /// Every engine could be built in advance (the model has no input whose size is only known at run time), so this
     /// build is the whole price: a model that is not [`warmable`](Self::warmable) compiles on its first inference.
     pub warmable: bool,
@@ -171,6 +232,15 @@ pub struct Loaded {
 
 impl Engine {
     pub fn new(cache_dir: PathBuf, cpu_only: bool) -> Result<Self> {
+        Self::with_probe(cache_dir, cpu_only, Box::new(NvidiaSmi))
+    }
+
+    /// [`Engine::new`], asking `probe` how much memory the device has.
+    pub fn with_probe(
+        cache_dir: PathBuf,
+        cpu_only: bool,
+        probe: Box<dyn MemoryProbe>,
+    ) -> Result<Self> {
         let env = ort::init().with_name("facefusion").build()?;
         std::fs::create_dir_all(&cache_dir)
             .with_context(|| format!("cannot create {}", cache_dir.display()))?;
@@ -178,6 +248,12 @@ impl Engine {
             env,
             cpu_only,
             sessions: RwLock::new(HashMap::new()),
+            recipes: RwLock::new(HashMap::new()),
+            clock: AtomicU64::new(0),
+            paging: Mutex::new(()),
+            room: Mutex::new(()),
+            turns: Arc::default(),
+            memory: Memory::new(probe),
             initializers: Cache::new(4),
             tensorrt: Tracker::new(&cache_dir.join("tensorrt")),
             cache_dir,
@@ -272,6 +348,9 @@ impl Engine {
     /// Blocking: build the sessions of every file of the unit without using them yet. With `level`, TensorRT compiles
     /// (or finds in its cache) the engines at that level, and a model whose input sizes are only known at run time is
     /// run once on zeros so that the engine exists before the first frame.
+    ///
+    /// When the models loaded already leave too little video memory, the ones used least recently give way first (see
+    /// [`Engine::make_room`]); if the device still runs out, a model that is not running is dropped for each failure.
     pub fn build_unit(
         &self,
         unit: &Unit,
@@ -287,31 +366,69 @@ impl Engine {
                 unit.id
             );
         }
+        let file_bytes: u64 = unit
+            .files
+            .iter()
+            .filter_map(|f| std::fs::metadata(dir.join(&f.source_path)).ok())
+            .map(|m| m.len())
+            .sum();
+        let Room {
+            claim,
+            copies: built,
+            bytes,
+            turn,
+        } = self.make_room(
+            unit,
+            file_bytes,
+            copies,
+            level.is_none_or(|l| self.is_built(unit, dir, l)),
+        );
         let mut pools = Vec::with_capacity(unit.files.len());
         for file in &unit.files {
             let path = dir.join(&file.source_path);
-            let mut sessions = Vec::with_capacity(copies);
-            for _ in 0..copies {
-                let mut session =
-                    match self.build(&path, self.providers(unit, level.unwrap_or(Level::Fast))) {
-                        Ok(session) => session,
-                        Err(first) => {
-                            // An accelerator that cannot compile a graph (CoreML does this for some ops) must not
-                            // make the model unusable: retry on the CPU.
-                            tracing::warn!(
-                                "{}: accelerated load failed ({first}); retrying on CPU",
-                                path.display()
-                            );
-                            accelerated = false;
-                            self.build(&path, vec![ep::CPU::default().build()])
-                                .map_err(|e| {
-                                    anyhow::anyhow!(
-                                        "loading {}: {e} (accelerated attempt: {first})",
-                                        path.display()
-                                    )
-                                })?
-                        }
-                    };
+            let mut sessions = Vec::with_capacity(built);
+            for copy in 0..built {
+                let mut session = match self.build_dropping(
+                    unit,
+                    &path,
+                    level.unwrap_or(Level::Fast),
+                ) {
+                    Ok(session) => session,
+                    // a second copy only makes things faster: do without it when there is no room
+                    Err(e) if copy > 0 && is_out_of_memory(&format!("{e:#}")) => {
+                        tracing::warn!(
+                            "{}: no video memory for copy {} of {}, running with {copy}",
+                            unit.id,
+                            copy + 1,
+                            path.display()
+                        );
+                        break;
+                    }
+                    Err(first) if is_out_of_memory(&format!("{first:#}")) => {
+                        // the CPU would run it, but so slowly that this is an error, not a fallback
+                        bail!(
+                            "{}: not enough video memory, even with every other model dropped ({first:#}). \
+                             Close other programs that use the GPU, or choose smaller models",
+                            unit.id
+                        );
+                    }
+                    Err(first) => {
+                        // An accelerator that cannot compile a graph (CoreML does this for some ops) must not
+                        // make the model unusable: retry on the CPU.
+                        tracing::warn!(
+                            "{}: accelerated load failed ({first}); retrying on CPU",
+                            path.display()
+                        );
+                        accelerated = false;
+                        self.build(&path, vec![ep::CPU::default().build()])
+                            .map_err(|e| {
+                                anyhow::anyhow!(
+                                    "loading {}: {e} (accelerated attempt: {first})",
+                                    path.display()
+                                )
+                            })?
+                    }
+                };
                 if level.is_some() && accelerated {
                     warmable &= warm_up(&mut session, &unit.id);
                 }
@@ -326,16 +443,59 @@ impl Engine {
                 self.tensorrt.mark_built(unit, dir, self.device_id(), level);
             }
         }
-        Ok(Loaded { pools, warmable })
+        Ok(Loaded {
+            pools,
+            warmable,
+            bytes: if accelerated { bytes } else { 0 },
+            dir: dir.to_path_buf(),
+            copies,
+            claim,
+            turn,
+        })
     }
 
     /// Use the sessions of `loaded` for `unit` from now on. Callers that are already running keep the sessions they
     /// have until they are done with them.
     pub fn install_unit(&self, unit: &Unit, loaded: Loaded) {
-        let mut sessions = self.sessions.write();
-        let files = sessions.entry(unit.id.clone()).or_default();
-        for (key, pool) in loaded.pools {
-            files.insert(key, Arc::new(pool));
+        let Loaded {
+            pools,
+            bytes,
+            dir,
+            copies,
+            claim,
+            turn,
+            ..
+        } = loaded;
+        let entry = InUse {
+            files: pools
+                .into_iter()
+                .map(|(key, pool)| (key, Arc::new(pool)))
+                .collect(),
+            bytes,
+            last_used: AtomicU64::new(self.tick()),
+        };
+        self.sessions.write().insert(unit.id.clone(), entry);
+        self.recipes.write().insert(
+            unit.id.clone(),
+            Recipe {
+                unit: unit.clone(),
+                dir,
+                copies,
+            },
+        );
+        drop((claim, turn)); // from here on the model counts as loaded
+    }
+
+    /// Build one session, dropping a model that is not running whenever the device runs out of memory, for as long as
+    /// there is one.
+    fn build_dropping(&self, unit: &Unit, path: &Path, level: Level) -> Result<Session> {
+        loop {
+            match self.build(path, self.providers(unit, level)) {
+                Err(e) if is_out_of_memory(&format!("{e:#}")) && self.drop_one(Some(&unit.id)) => {
+                    tracing::warn!("{}: the device ran out of memory loading it", unit.id);
+                }
+                result => return result,
+            }
         }
     }
 
@@ -361,12 +521,186 @@ impl Engine {
             })
     }
 
-    pub fn session(&self, unit: &UnitId, key: FileKey) -> Option<SharedSession> {
-        self.sessions.read().get(unit)?.get(&key).cloned()
+    /// The loaded model `key` of `unit`. A model that gave way to another is loaded again first, so this can take as
+    /// long as a load does.
+    pub fn pool(&self, unit: &UnitId, key: FileKey) -> Result<SharedSession> {
+        if let Some(pool) = self.resident(unit, key) {
+            return Ok(pool);
+        }
+        self.page_in(unit)?;
+        self.resident(unit, key)
+            .ok_or_else(|| anyhow::anyhow!("model {unit}/{key} is not loaded"))
     }
 
+    /// The pool of a model that is loaded now, counted as used.
+    fn resident(&self, unit: &UnitId, key: FileKey) -> Option<SharedSession> {
+        let sessions = self.sessions.read();
+        let entry = sessions.get(unit)?;
+        entry.last_used.store(self.tick(), Ordering::Relaxed);
+        entry.files.get(&key).cloned()
+    }
+
+    fn tick(&self) -> u64 {
+        self.clock.fetch_add(1, Ordering::Relaxed) + 1
+    }
+
+    /// Load a model that gave way again. Nothing happens for one that was never loaded or was freed on purpose
+    /// ([`Engine::unload_unit`]).
+    fn page_in(&self, id: &UnitId) -> Result<()> {
+        let Some(recipe) = self.recipes.read().get(id).cloned() else {
+            return Ok(());
+        };
+        let _one_at_a_time = self.paging.lock();
+        if self.sessions.read().contains_key(id) {
+            return Ok(()); // another thread was first
+        }
+        tracing::info!("{id}: loading it again, it gave way to another model");
+        let level = self.best_level(&recipe.unit, &recipe.dir);
+        let loaded = self.build_unit(&recipe.unit, &recipe.dir, recipe.copies, level)?;
+        self.install_unit(&recipe.unit, loaded);
+        Ok(())
+    }
+
+    /// Free `unit` on purpose: it stays gone until something loads it again.
     pub fn unload_unit(&self, unit: &Unit) {
         self.sessions.write().remove(&unit.id);
+        self.recipes.write().remove(&unit.id);
+    }
+
+    /// Whether any of `ids` was loaded and has given way to another model since. Running them takes a load each time
+    /// they come round, so a run over many frames is better done a stage at a time then.
+    pub fn is_paged_out(&self, ids: &[UnitId]) -> bool {
+        let sessions = self.sessions.read();
+        let recipes = self.recipes.read();
+        ids.iter()
+            .any(|id| recipes.contains_key(id) && !sessions.contains_key(id))
+    }
+
+    /// Cap what models take of the video memory at `mib` MiB; 0 leaves it to what the device has free.
+    pub fn set_memory_limit(&self, mib: u64) {
+        self.memory.set_limit_mib(mib);
+    }
+
+    /// Whether `unit` runs on an accelerator, so that it takes device memory.
+    fn on_device(&self, unit: &Unit) -> bool {
+        !(unit.id.module().cpu_only() || self.cpu_only)
+            && self
+                .selected
+                .read()
+                .providers
+                .iter()
+                .any(|p| *p != ExecutionProvider::Cpu)
+    }
+
+    /// The GPU to ask about free memory; only NVIDIA cards can be asked.
+    fn probed_device(&self) -> Option<u32> {
+        let selected = self.selected.read();
+        (!self.cpu_only
+            && selected
+                .providers
+                .iter()
+                .any(|p| matches!(p, ExecutionProvider::Cuda | ExecutionProvider::Tensorrt)))
+        .then_some(selected.device_id)
+    }
+
+    /// Everything that is loaded and takes device memory.
+    fn residents(&self) -> Vec<Resident> {
+        self.sessions
+            .read()
+            .iter()
+            .map(|(id, entry)| Resident {
+                id: id.clone(),
+                bytes: entry.bytes,
+                last_used: entry.last_used.load(Ordering::Relaxed),
+                idle: entry.is_idle(),
+            })
+            .collect()
+    }
+
+    /// Before `unit` (of `file_bytes` in all, with `copies` sessions of each file) is loaded, drop the models that have
+    /// been idle longest until it fits in the video memory; if it does not fit even then, with one session of each
+    /// file. Does nothing while the models fit, and when there is no limit (a CPU run, or a card that cannot be asked
+    /// and no cap set).
+    ///
+    /// Where there may be a limit, loads take turns, so that each sees what the one before it left: the turn lasts until
+    /// the model is installed. (Not for a TensorRT compile, `queue` false: it takes minutes and must not stall the
+    /// loads of models that are in use.) The claim in the result is what stands for the model until then.
+    fn make_room(&self, unit: &Unit, file_bytes: u64, copies: usize, queue: bool) -> Room {
+        let mut room = Room {
+            turn: None,
+            claim: None,
+            copies,
+            bytes: 0,
+        };
+        if !self.on_device(unit) {
+            return room;
+        }
+        let device = self.probed_device();
+        if queue && self.memory.may_limit(device) {
+            room.turn = Some(self.turns.take());
+        }
+        let _deciding = self.room.lock();
+        let others: Vec<Resident> = self
+            .residents()
+            .into_iter()
+            .filter(|r| r.id != unit.id)
+            .collect();
+        let held = others.iter().map(|r| r.bytes).sum();
+        let mut bytes = residency::estimate(file_bytes, copies);
+        if let Some(limit) = self.memory.limit(device, held) {
+            let claimed = self.memory.claimed();
+            if copies > 1 && !residency::fits(&others, claimed, bytes, limit) {
+                room.copies = 1;
+                bytes = residency::estimate(file_bytes, 1);
+            }
+            for id in residency::victims(&others, claimed, bytes, limit) {
+                if self.drop_if_idle(&id) {
+                    tracing::info!(
+                        "{id}: dropped to make room for {} ({} MiB wanted, {} MiB allowed)",
+                        unit.id,
+                        bytes / residency::MIB,
+                        limit / residency::MIB
+                    );
+                }
+            }
+        }
+        room.bytes = bytes;
+        room.claim = Some(self.memory.claim(bytes));
+        room
+    }
+
+    /// Drop `id` if nothing is running on it. Its recipe stays, so it loads again when it is asked for.
+    fn drop_if_idle(&self, id: &UnitId) -> bool {
+        let mut sessions = self.sessions.write();
+        if sessions.get(id).is_some_and(InUse::is_idle) {
+            sessions.remove(id);
+            return true;
+        }
+        false
+    }
+
+    /// The device ran out of memory: drop the model that was used longest ago and is not running (other than `keep`,
+    /// the one that needs the room). Whether there was one.
+    fn drop_one(&self, keep: Option<&UnitId>) -> bool {
+        let oldest = self
+            .residents()
+            .into_iter()
+            .filter(|r| r.idle && r.bytes > 0 && Some(&r.id) != keep)
+            .min_by_key(|r| r.last_used);
+        let Some(oldest) = oldest else {
+            return false;
+        };
+        let dropped = self.drop_if_idle(&oldest.id);
+        if dropped {
+            tracing::warn!("{}: dropped, the device ran out of memory", oldest.id);
+        }
+        dropped
+    }
+
+    /// A run of `unit` failed for want of memory: make room by dropping another model. Whether that could be done,
+    /// that is whether it is worth running again.
+    pub fn free_memory_for(&self, unit: &UnitId) -> bool {
+        self.drop_one(Some(unit))
     }
 }
 

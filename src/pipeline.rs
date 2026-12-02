@@ -373,78 +373,127 @@ pub fn process_frame(
     work: Frame,
     control: Control,
 ) -> Result<Frame> {
-    let FrameJob {
-        settings: s,
-        source,
-        orig,
-        detected,
-        reference,
-        targets,
-        voice,
-    } = job;
-    let selection = if s.needs_faces() {
-        Selection::of(s, source, detected, reference, targets)
-    } else {
-        Selection {
-            faces: vec![],
-            swap_faces: vec![],
-            numbers: vec![],
-            cast: vec![],
-            groups: vec![],
-        }
-    };
-    // what the faces that chose their own settings are processed with
-    let groups = s.group_settings();
-    let ctx = Ctx {
-        engine,
-        registry,
-        s,
-        source,
-        orig,
-        faces: &selection.faces,
-        swap_faces: &selection.swap_faces,
-        cast: &selection.cast,
-        voice,
-        cancel: control.token(),
-    };
-    let parts = split_into_parts(&selection, groups.len());
-
-    // the default processors in their order, then the ones only some faces chose
-    let mut order = s.processors.clone();
-    for group in &groups {
-        for &processor in &group.processors {
-            if !order.contains(&processor) {
-                order.push(processor);
-            }
-        }
-    }
-
-    let mut frame = work;
-    let total = order.len();
-    for (i, &processor) in order.iter().enumerate() {
+    let mut staged = Staged::new(job, work);
+    let total = staged.stages();
+    for stage in 0..total {
         control.progress(
-            i as f32 / total as f32,
+            stage as f32 / total as f32,
             &format!(
                 "{} ({} of {})",
-                processor.as_str().replace('_', " "),
-                i + 1,
+                staged.order[stage].as_str().replace('_', " "),
+                stage + 1,
                 total
             ),
         );
+        staged.run_stage(engine, registry, stage, control.token())?;
+    }
+    Ok(staged.frame)
+}
+
+/// One frame on its way through the processors: what is decided once for the frame (the faces, the order, the settings
+/// of the painted faces), and the picture so far. [`process_frame`] runs every stage of one frame; a video that has to
+/// load its models in turn runs one stage for many frames, then the next, so that each model is loaded once for all of
+/// them.
+pub struct Staged<'a> {
+    s: &'a Settings,
+    source: &'a Source,
+    orig: &'a Img,
+    voice: Option<&'a [f32]>,
+    selection: Selection,
+    /// What the faces that chose their own settings are processed with.
+    groups: Vec<Settings>,
+    parts: Vec<Part>,
+    /// The default processors in their order, then the ones only some faces chose.
+    order: Vec<Processor>,
+    pub frame: Frame,
+}
+
+impl<'a> Staged<'a> {
+    pub fn new(job: FrameJob<'a>, work: Frame) -> Self {
+        let FrameJob {
+            settings: s,
+            source,
+            orig,
+            detected,
+            reference,
+            targets,
+            voice,
+        } = job;
+        let selection = if s.needs_faces() {
+            Selection::of(s, source, detected, reference, targets)
+        } else {
+            Selection {
+                faces: vec![],
+                swap_faces: vec![],
+                numbers: vec![],
+                cast: vec![],
+                groups: vec![],
+            }
+        };
+        let groups = s.group_settings();
+        let parts = split_into_parts(&selection, groups.len());
+        let mut order = s.processors.clone();
+        for group in &groups {
+            for &processor in &group.processors {
+                if !order.contains(&processor) {
+                    order.push(processor);
+                }
+            }
+        }
+        Self {
+            s,
+            source,
+            orig,
+            voice,
+            selection,
+            groups,
+            parts,
+            order,
+            frame: work,
+        }
+    }
+
+    /// How many stages there are; the same for every frame of a run.
+    pub fn stages(&self) -> usize {
+        self.order.len()
+    }
+
+    /// Run stage number `stage` over the frame.
+    pub fn run_stage(
+        &mut self,
+        engine: &Engine,
+        registry: &Registry,
+        stage: usize,
+        cancel: &CancellationToken,
+    ) -> Result<()> {
+        let (s, processor) = (self.s, self.order[stage]);
+        let ctx = Ctx {
+            engine,
+            registry,
+            s,
+            source: self.source,
+            orig: self.orig,
+            faces: &self.selection.faces,
+            swap_faces: &self.selection.swap_faces,
+            cast: &self.selection.cast,
+            voice: self.voice,
+            cancel,
+        };
+        let frame = &mut self.frame;
         if processor.needs_faces() {
             // the faces with the defaults, then each painted face with what it chose
             if s.processors.contains(&processor) {
-                let part = &parts[0];
+                let part = &self.parts[0];
                 let own = Ctx {
                     faces: &part.faces,
                     swap_faces: &part.swap_faces,
                     cast: &part.cast,
                     ..ctx
                 };
-                processors::apply(&own, processor, &mut frame)?;
+                processors::apply(&own, processor, frame)?;
             }
-            for (g, settings) in groups.iter().enumerate() {
-                let part = &parts[g + 1];
+            for (g, settings) in self.groups.iter().enumerate() {
+                let part = &self.parts[g + 1];
                 if !settings.processors.contains(&processor) || part.faces.is_empty() {
                     continue;
                 }
@@ -455,15 +504,15 @@ pub fn process_frame(
                     cast: &part.cast,
                     ..ctx
                 };
-                processors::apply(&own, processor, &mut frame)?;
+                processors::apply(&own, processor, frame)?;
             }
         } else if s.processors.contains(&processor) {
             // the whole frame, once
-            processors::apply(&ctx, processor, &mut frame)?;
+            processors::apply(&ctx, processor, frame)?;
         }
-        control.check()?;
+        cancel.check()?;
+        Ok(())
     }
-    Ok(frame)
 }
 
 /// The faces of one group (the faces nobody painted, then each painted face) and what the face swapper does to them.

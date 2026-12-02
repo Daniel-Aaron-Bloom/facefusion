@@ -44,7 +44,7 @@ const DEFAULTS = {
   trim_frame_start: null, trim_frame_end: null, reference_frame_number: 0,
   output_video_encoder: 'libx264', output_video_preset: 'veryfast', output_video_quality: 80, output_video_scale: 1, output_video_fps: null,
   output_audio_encoder: 'aac', output_audio_quality: 80, output_audio_volume: 100, execution_thread_count: 4,
-  execution_providers: RUNTIME.execution_providers.slice(0, 1), execution_device_id: 0, download_providers: RUNTIME.download_providers.slice(), video_memory_strategy: 'tolerant',
+  execution_providers: RUNTIME.execution_providers.slice(0, 1), execution_device_id: 0, download_providers: RUNTIME.download_providers.slice(), video_memory_strategy: 'tolerant', video_memory_limit: 0,
 };
 const IMAGE_FORMATS = ['png', 'jpg', 'webp', 'bmp'];
 const VIDEO_FORMATS = ['mp4', 'mkv', 'mov', 'webm', 'avi', 'm4v', 'mpeg', 'mxf', 'wmv'];
@@ -189,6 +189,7 @@ const SECTIONS = [
     slider('execution_device_id', 'Device (GPU number)', 0, 7, 1, { show: s => s.execution_providers.some(p => RUNTIME.device_providers.includes(p)) }),
     slider('execution_thread_count', 'Parallel frames', 1, 16, 1),
     { k: 'video_memory_strategy', type: 'select', options: () => ['tolerant', 'moderate', 'strict'], label: 'Video memory strategy (moderate / strict free models after a job)' },
+    slider('video_memory_limit', 'Video memory limit in MiB (0 = what the card has free; models over it are freed and loaded again when needed)', 0, 65536, 256),
     { k: 'download_providers', type: 'chips', options: RUNTIME.download_providers, label: 'Download providers' },
   ]},
 ];

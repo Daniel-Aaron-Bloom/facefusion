@@ -93,6 +93,9 @@ impl AppState {
         self.work
             .registry
             .set_download_providers(&runtime.download_providers);
+        self.work
+            .engine
+            .set_memory_limit(u64::from(runtime.video_memory_limit));
         if self
             .work
             .engine

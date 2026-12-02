@@ -17,7 +17,7 @@ use crate::{
     imgops::{Img, Mask},
     media::Container,
     options::{AudioEncoder, Processor, Size, VideoEncoder, VideoPreset},
-    pipeline::{self, FrameJob, RunRequest},
+    pipeline::{self, FrameJob, RunRequest, Staged},
     processors::Frame,
     registry::Registry,
     settings::{OutputSettings, Settings},
@@ -481,6 +481,11 @@ struct Stream<'a> {
     tracked: bool,
     /// The encoder can store transparency, so frames carry an alpha channel.
     alpha: bool,
+    /// Parallel frames (`execution_thread_count`).
+    threads: usize,
+    /// Set when the models do not all fit in video memory: frames are then rendered this many at a time, each stage
+    /// over all of them before the next, see [`Stream::work_paged`].
+    paged: Option<usize>,
 }
 
 impl Stream<'_> {
@@ -502,55 +507,68 @@ impl Stream<'_> {
         )
     }
 
-    /// One frame: render it with the faces found in it, and bring it to output size.
-    fn render_frame(&self, index: u64, img: Img, detected: Vec<Face>) -> Result<Vec<u8>> {
+    /// What rendering frame `index` (`orig`, with the `detected` faces) needs besides the picture.
+    fn job<'f>(&'f self, index: u64, orig: &'f Img, detected: Vec<Face>) -> FrameJob<'f> {
         let Render {
             settings,
-            plan,
             source,
             reference,
             targets,
             voice,
             ..
         } = *self.render;
-        let Size { w, h } = plan.proc_res;
-        let Size { w: out_w, h: out_h } = plan.out_res;
-        let mut mask = Mask::new(w, h);
-        mask.data.fill(1.0);
-        let work = Frame {
-            img: img.clone(),
-            mask,
-        };
-        let frame_voice = voice
+        let voice = voice
             .and_then(|v| v.get(index as usize))
             .filter(|f| f.iter().any(|x| *x != 0.0));
-        let job = FrameJob {
+        FrameJob {
             settings,
             source,
-            orig: &img,
+            orig,
             detected,
             reference,
             targets,
-            voice: frame_voice,
-        };
-        let out = pipeline::process_frame(
-            self.engine,
-            self.registry,
-            job,
-            work,
-            Control::quiet(&self.abort.token),
-        )?;
+            voice,
+        }
+    }
+
+    /// The picture a frame starts as: itself, and fully opaque.
+    fn start(&self, img: &Img) -> Frame {
+        let Size { w, h } = self.render.plan.proc_res;
+        let mut mask = Mask::new(w, h);
+        mask.data.fill(1.0);
+        Frame {
+            img: img.clone(),
+            mask,
+        }
+    }
+
+    /// A rendered frame brought to output size, as the bytes the encoder takes.
+    fn output(&self, out: Frame) -> Vec<u8> {
+        let Size { w: out_w, h: out_h } = self.render.plan.out_res;
         let img = if (out.img.w, out.img.h) == (out_w, out_h) {
             out.img
         } else {
             out.img.resize(out_w, out_h)
         };
         // transparency (background remover) survives only in encoders that can store it
-        Ok(if self.alpha {
+        if self.alpha {
             img_to_rgba_bytes(&img, &out.mask)
         } else {
             img_to_bytes(&img)
-        })
+        }
+    }
+
+    /// One frame: render it with the faces found in it, and bring it to output size.
+    fn render_frame(&self, index: u64, img: Img, detected: Vec<Face>) -> Result<Vec<u8>> {
+        let work = self.start(&img);
+        let out = pipeline::process_frame(
+            self.engine,
+            self.registry,
+            self.job(index, &img, detected),
+            work,
+            Control::quiet(&self.abort.token),
+        )?;
+        Ok(self.output(out))
     }
 
     /// Detect on the spot, then render.
@@ -570,6 +588,124 @@ impl Stream<'_> {
         let detected =
             faces::track_faces(&frames, self.render.settings.selector.tracker_score.get());
         self.render_frame(ready.index, self.to_img(&ready.bytes), detected)
+    }
+
+    /// Render `frames` (each with the faces found in it) together: stage one over all of them, then stage two, and
+    /// so on. A model is then loaded once for the whole batch instead of once for every frame.
+    fn render_batch(&self, frames: Vec<(Chunk, Vec<Face>)>) -> Result<Vec<Chunk>> {
+        let (chunks, found): (Vec<Chunk>, Vec<Vec<Face>>) = frames.into_iter().unzip();
+        let origs: Vec<Img> = chunks.iter().map(|c| self.to_img(&c.bytes)).collect();
+        let mut staged: Vec<Staged<'_>> = chunks
+            .iter()
+            .zip(&origs)
+            .zip(found)
+            .map(|((chunk, orig), found)| {
+                Staged::new(self.job(chunk.index, orig, found), self.start(orig))
+            })
+            .collect();
+        for stage in 0..staged.first().map_or(0, Staged::stages) {
+            par_each(&mut staged, self.threads, |frame| {
+                frame.run_stage(self.engine, self.registry, stage, &self.abort.token)
+            })?;
+        }
+        Ok(chunks
+            .iter()
+            .zip(staged)
+            .map(|(chunk, staged)| Chunk {
+                index: chunk.index,
+                bytes: self.output(staged.frame),
+            })
+            .collect())
+    }
+
+    /// What a worker does when the models do not all fit in video memory, `batch` frames at a time: find the faces in
+    /// them, then run each processor over all of them before the next, so that the models take turns once per batch
+    /// instead of once per frame. (The frames are processed by `threads` threads at each step, there is one of this.)
+    fn work_paged(
+        &self,
+        raw: &Receiver<Chunk>,
+        ready: &Receiver<Ready>,
+        done: &Sender<Chunk>,
+        batch: usize,
+    ) {
+        if let Err(e) = self.paged_rounds(raw, ready, done, batch) {
+            self.fail(e);
+        }
+    }
+
+    fn paged_rounds(
+        &self,
+        raw: &Receiver<Chunk>,
+        ready: &Receiver<Ready>,
+        done: &Sender<Chunk>,
+        batch: usize,
+    ) -> Result<()> {
+        let mut decoding = true;
+        while decoding {
+            let mut fresh: Vec<(Chunk, Vec<Face>)> = Vec::with_capacity(batch);
+            while fresh.len() < batch {
+                select! {
+                    recv(raw) -> chunk => {
+                        let Ok(chunk) = chunk else {
+                            decoding = false;
+                            break;
+                        };
+                        fresh.push((chunk, Vec::new()));
+                    },
+                    recv(self.abort.signal) -> _ => return Ok(()),
+                }
+            }
+            if self.render.settings.needs_faces() {
+                par_each(&mut fresh, self.threads, |(chunk, found)| {
+                    *found = self.detect(&self.to_img(&chunk.bytes))?;
+                    Ok(())
+                })?;
+            }
+            let renderable = if self.tracked {
+                // a frame waits for the detections of the ones after it; once the decoder is done, for the last ones
+                for (chunk, found) in fresh {
+                    self.window.insert(chunk.index, chunk.bytes, found);
+                }
+                let mut released = Vec::new();
+                loop {
+                    let next = if decoding {
+                        ready.try_recv().ok()
+                    } else {
+                        select! {
+                            recv(ready) -> next => next.ok(),
+                            recv(self.abort.signal) -> _ => return Ok(()),
+                        }
+                    };
+                    match next {
+                        Some(next) => released.push(next),
+                        None => break,
+                    }
+                }
+                let score = self.render.settings.selector.tracker_score.get();
+                released
+                    .into_iter()
+                    .map(|frame| {
+                        let around: Vec<&[Face]> = frame.frames.iter().map(|f| &**f).collect();
+                        let found = faces::track_faces(&around, score);
+                        (
+                            Chunk {
+                                index: frame.index,
+                                bytes: frame.bytes,
+                            },
+                            found,
+                        )
+                    })
+                    .collect()
+            } else {
+                fresh
+            };
+            for chunk in self.render_batch(renderable)? {
+                if done.send(chunk).is_err() {
+                    return Ok(());
+                }
+            }
+        }
+        Ok(())
     }
 
     /// decoder → workers
@@ -708,6 +844,40 @@ impl Stream<'_> {
     }
 }
 
+/// Run `f` over `items` on up to `threads` threads, each taking a share of them in order. The first error is returned
+/// (after the others have finished their shares).
+fn par_each<T: Send>(
+    items: &mut [T],
+    threads: usize,
+    f: impl Fn(&mut T) -> Result<()> + Sync,
+) -> Result<()> {
+    let share = items.len().div_ceil(threads.max(1)).max(1);
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = items
+            .chunks_mut(share)
+            .map(|part| scope.spawn(|| part.iter_mut().try_for_each(&f)))
+            .collect();
+        let mut result = Ok(());
+        for handle in handles {
+            let outcome = handle
+                .join()
+                .unwrap_or_else(|_| Err(anyhow!("a worker thread panicked")));
+            result = result.and(outcome);
+        }
+        result
+    })
+}
+
+/// How many frames to render together when the models take turns (see [`Stream::work_paged`]): as many as fit in about
+/// a gigabyte of memory, counting the picture twice as floats, its mask and its bytes, and sixteen times as much with
+/// the frame enhancer (which makes the picture up to four times as large each way). At least one for each thread, which
+/// is as many as the streaming workers hold.
+fn paged_batch(size: Size, threads: usize, enhances: bool) -> usize {
+    const MEMORY: usize = 1 << 30;
+    let per_pixel = 32 * if enhances { 16 } else { 1 };
+    (MEMORY / (size.w * size.h * per_pixel).max(1)).clamp(threads.max(2), 48)
+}
+
 /// What a worker does next.
 enum Next {
     /// A frame whose neighbours have all been detected.
@@ -794,7 +964,21 @@ fn process_stream(
     } else {
         0
     };
-    let in_flight = threads * 3 + radius as usize;
+    // When the models of this run do not all fit in video memory, loading them one frame at a time would load them over
+    // and over: frames then go through in batches, one stage at a time (see `Stream::work_paged`).
+    let paged = ws
+        .engine
+        .is_paged_out(&s.job_units())
+        .then(|| paged_batch(plan.proc_res, threads, s.has(Processor::FrameEnhancer)));
+    if let Some(batch) = paged {
+        tracing::info!(
+            "video: the models do not all fit in video memory, so frames go through {batch} at a time, one processor after the other"
+        );
+    }
+    let in_flight = match paged {
+        Some(batch) => batch * 2 + radius as usize,
+        None => threads * 3 + radius as usize,
+    };
     let (window, ready) = Window::new(radius, plan.frames);
     let stream = Stream {
         engine: &ws.engine,
@@ -805,6 +989,8 @@ fn process_stream(
         failure: OnceLock::new(),
         tracked,
         alpha: encoder.keeps_alpha(),
+        threads,
+        paged,
     };
     let ready = if tracked { ready } else { never() };
 
@@ -819,9 +1005,12 @@ fn process_stream(
     std::thread::scope(|scope| {
         let stream = &stream;
         scope.spawn(|| stream.read_frames(dec_out, raw_tx, &credit_rx));
-        for _ in 0..threads {
+        for _ in 0..if paged.is_some() { 1 } else { threads } {
             let (raw, ready, done) = (raw_rx.clone(), ready.clone(), done_tx.clone());
-            scope.spawn(move || stream.work(&raw, &ready, &done));
+            scope.spawn(move || match stream.paged {
+                Some(batch) => stream.work_paged(&raw, &ready, &done, batch),
+                None => stream.work(&raw, &ready, &done),
+            });
         }
         drop((raw_rx, done_tx)); // so that the channels close when the threads holding them end
 
@@ -934,6 +1123,51 @@ mod tests {
             img_to_rgba_bytes(&img, &small),
             [10, 20, 30, 0, 40, 51, 255, 0]
         );
+    }
+
+    #[test]
+    fn every_item_is_visited_once_whatever_the_thread_count() {
+        for threads in [1, 3, 8, 100] {
+            let mut items: Vec<u32> = (0..10).collect();
+            par_each(&mut items, threads, |n| {
+                *n += 100;
+                Ok(())
+            })
+            .unwrap();
+            assert_eq!(items, (100..110).collect::<Vec<u32>>(), "{threads} threads");
+        }
+        par_each(&mut Vec::<u32>::new(), 4, |_| Ok(())).unwrap();
+    }
+
+    #[test]
+    fn a_failing_item_fails_the_whole_batch() {
+        let mut items: Vec<u32> = (0..10).collect();
+        let result = par_each(&mut items, 4, |n| {
+            anyhow::ensure!(*n != 7, "seven");
+            Ok(())
+        });
+        assert_eq!(result.unwrap_err().to_string(), "seven");
+    }
+
+    #[test]
+    fn a_batch_holds_what_a_gigabyte_allows_and_at_least_one_frame_per_thread() {
+        assert_eq!(
+            paged_batch(Size::new(320, 240), 2, false),
+            48,
+            "small frames: the most there is"
+        );
+        assert_eq!(paged_batch(Size::new(1920, 1080), 4, false), 16);
+        assert_eq!(
+            paged_batch(Size::new(1920, 1080), 4, true),
+            4,
+            "the frame enhancer makes them larger"
+        );
+        assert_eq!(
+            paged_batch(Size::new(7680, 4320), 6, true),
+            6,
+            "never fewer than the threads"
+        );
+        assert_eq!(paged_batch(Size::new(7680, 4320), 1, false), 2);
     }
 
     #[test]

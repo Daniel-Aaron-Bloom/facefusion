@@ -142,6 +142,12 @@ These apply to the whole server, not to a single run, and take effect without a 
   `strict` also frees the face analysers, the content analyser and the voice extractor. Freed models show as "freed, loads
   when needed" in the readiness list and are loaded again the next time a run, preview or webcam session needs them (live
   webcam sessions keep the models they use). The trade-off is VRAM against start-up time of the next job.
+* **Video memory limit** (`video_memory_limit`, MiB): how much video memory the models may take together. `0` asks the
+  card how much is free (NVIDIA only, through `nvidia-smi`; with any other accelerator there is no limit unless you set
+  one). When a model would not fit, the models that were used least recently and are not running give way, and come back
+  when something needs them. If the device still runs out of memory (loading or running), another idle model is dropped
+  and the step is tried again; a second session copy that does not fit is simply not built. Every stage may therefore
+  fit on its own while all of them together do not. See *Video* for how a video copes with that.
 * **Download providers**: `github`, `huggingface` (which includes its mirror). Models that are missing are fetched from the
   selected hosts only, in that order; none selected means all.
 
@@ -225,6 +231,12 @@ ffmpeg decode ─raw frames─▶ reader ─▶ N workers ─▶ in-order writer
 
 * Workers run `pipeline::process_frame` in parallel (`execution_thread_count`); the writer restores frame order and
   feeds the encoder, so memory stays bounded and nothing is staged on disk. Progress shows `frame x/y · fps · eta`.
+* When the models of a run do not all fit in video memory (see *Video memory limit*), loading them one frame at a time
+  would load them over and over. The video then goes through in batches (as many frames as about a gigabyte of host memory
+  holds, at most 48): the faces are found in all of them, then each processor runs over all of them before the next, so
+  every model is loaded once per batch. The output is the same as when everything fits; only the order of work differs.
+  Images, previews and the webcam load models as they need them and have no such batching (a webcam session whose models
+  do not fit reloads them every frame, which is slow).
 * Trim (`trim_frame_start/end`), output scale / fps / encoder / preset / quality, audio encoder / quality / volume and
   the reference frame for face selection are all settings. Audio is restored from the original (trimmed), or replaced
   by an audio source.
