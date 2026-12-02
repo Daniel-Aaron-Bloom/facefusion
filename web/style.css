@@ -9,6 +9,7 @@
 body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px; height: 100vh; display: flex; flex-direction: column; }
 header { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .brand { font-weight: 700; letter-spacing: .02em; }
+.brand-version { color: var(--muted); font-weight: 400; font-size: 12px; letter-spacing: 0; margin-left: 4px; font-variant-numeric: tabular-nums; }
 
 .readiness { display: flex; align-items: center; gap: 10px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; cursor: pointer; font: inherit; }
 .readiness:hover { border-color: #3a414d; }
@@ -20,6 +21,16 @@ header { position: relative; display: flex; align-items: center; justify-content
 .readiness.ready .readiness-label { color: var(--ok); }
 .readiness.failed .meter-fill { background: var(--bad); }
 .readiness.failed .readiness-label { color: var(--bad); }
+.readiness.offline .readiness-label { color: var(--warn); }
+.readiness.offline .meter-fill { width: 30%; background: var(--warn); opacity: .8; animation: meter-search 1.4s ease-in-out infinite alternate; transition: none; }
+@keyframes meter-search { from { transform: translateX(0); } to { transform: translateX(233%); } }
+@media (prefers-reduced-motion: reduce) { .readiness.offline .meter-fill { animation: none; width: 100%; opacity: .35; } }
+.update-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 18px; background: #ff8a3d14; border-bottom: 1px solid #ff8a3d55; font-size: 13px; }
+.update-text { flex: 1; color: var(--muted); } .update-text b { color: var(--accent-2); font-weight: 600; }
+.update-bar button.primary { padding: 6px 16px; }
+.update-later { background: none; border: 0; color: var(--muted); cursor: pointer; font: inherit; font-size: 12.5px; }
+.update-later:hover { color: var(--text); }
+.offline-note { color: var(--muted); font-size: 12.5px; line-height: 1.45; padding: 2px 4px; }
 .readiness-detail { position: absolute; right: 18px; top: 52px; z-index: 5; width: 380px; max-height: 60vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; box-shadow: 0 12px 40px #0009; }
 .unit { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 7px 4px; border-bottom: 1px solid var(--line); }
 .unit:last-child { border-bottom: 0; }

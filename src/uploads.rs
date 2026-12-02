@@ -44,8 +44,15 @@ pub struct Uploads {
 }
 
 impl Uploads {
+    /// Files a previous run of the server left in `dir` are removed: nothing remembers their ids any more, and the UI
+    /// sends its files again when it notices the restart.
     pub fn new(dir: PathBuf) -> std::io::Result<Self> {
         std::fs::create_dir_all(&dir)?;
+        for entry in std::fs::read_dir(&dir)?.flatten() {
+            if entry.file_type().is_ok_and(|t| t.is_file()) {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
         Ok(Self {
             dir,
             slots: Mutex::default(),
@@ -161,6 +168,14 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(20)).await;
         assert!(!other.is_finished());
         other.abort();
+    }
+
+    #[test]
+    fn files_left_by_an_earlier_server_are_removed() {
+        let dir = tempfile::tempdir().unwrap().keep();
+        std::fs::write(dir.join("old.png"), b"x").unwrap();
+        let uploads = Uploads::new(dir.clone()).unwrap();
+        assert_eq!(std::fs::read_dir(&uploads.dir).unwrap().count(), 0);
     }
 
     #[test]

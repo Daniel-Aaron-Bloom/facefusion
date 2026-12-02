@@ -196,10 +196,38 @@ struct BuildSupport {
     /// The providers that can choose between several devices.
     device_providers: Vec<ExecutionProvider>,
     download_providers: &'static [DownloadProvider],
+    /// The release, shown beside the name.
+    version: &'static str,
+    /// See [`page_version`].
+    page: &'static str,
+}
+
+/// A digest of the page's files (all of `web/`). The server repeats it on the event stream, so a page left open across
+/// a restart onto a different build can tell that it is out of date and offer a reload. Only the page's own files
+/// count: a server change that leaves them alone does not need one.
+fn page_version() -> &'static str {
+    static VERSION: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        let mut paths: Vec<_> = Assets::iter().collect();
+        paths.sort();
+        // FNV-1a: stable across builds and toolchains, unlike `DefaultHasher`
+        let mut digest: u64 = 0xcbf2_9ce4_8422_2325;
+        for path in paths {
+            let Some(file) = Assets::get(&path) else {
+                continue;
+            };
+            for byte in path.bytes().chain(file.metadata.sha256_hash()) {
+                digest = (digest ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+            }
+        }
+        format!("{digest:016x}")
+    });
+    &VERSION
 }
 
 fn build_support() -> BuildSupport {
     BuildSupport {
+        version: env!("CARGO_PKG_VERSION"),
+        page: page_version(),
         execution_providers: crate::engine::available_providers(),
         device_providers: ExecutionProvider::ALL
             .iter()
@@ -250,17 +278,26 @@ fn named<T: Serialize + Clone + Send + Sync + 'static>(
     WatchStream::new(rx).map(move |value| Event::default().event(name).json_data(&value))
 }
 
-/// One stream carries everything the UI needs to stay live: readiness, the job list, stored jobs and the benchmark.
+/// One stream carries everything the UI needs to stay live: which server it is talking to (first), readiness, the job
+/// list, stored jobs and the benchmark.
 async fn events(State(app): Shared) -> Sse<impl Stream<Item = Result<Event, axum::Error>>> {
+    let instance = Event::default()
+        .event("server")
+        .json_data(serde_json::json!({
+            "instance": app.instance,
+            "version": env!("CARGO_PKG_VERSION"),
+            "page": page_version(),
+        }));
     let streams = vec![
         named("readiness", app.readiness.subscribe()).boxed(),
         named("jobs", app.jobs.subscribe()).boxed(),
         named("stored", app.jobstore.subscribe()).boxed(),
         named("benchmark", app.benchmark.subscribe()).boxed(),
     ];
+    let events = futures_util::stream::once(std::future::ready(instance))
+        .chain(futures_util::stream::select_all(streams));
     // An event stream never ends by itself; it must not keep the server from stopping.
-    Sse::new(futures_util::stream::select_all(streams).take_until(app.shutting_down()))
-        .keep_alive(KeepAlive::default())
+    Sse::new(events.take_until(app.shutting_down())).keep_alive(KeepAlive::default())
 }
 
 async fn put_settings(State(app): Shared, Json(settings): Json<Settings>) -> StatusCode {

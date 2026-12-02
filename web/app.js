@@ -209,6 +209,9 @@ function addSliderReset(input, initial) {
 const state = {
   settings: { ...DEFAULTS, ...JSON.parse(localStorage.getItem('ff.settings') || '{}') },
   sources: [], target: null,
+  instance: null,   // the server's, from the event stream: a new one means it restarted
+  connected: false, wasConnected: false,   // the event stream is open / has been open before
+  page: null, updateDeclined: null,   // the server's page version; one whose reload was put off with Later
   jobs: [], readiness: null, view: 'preview', activeOutput: null,
   live: localStorage.getItem('ff.live') !== '0',
   frame: 0,
@@ -433,7 +436,7 @@ function addFile(kind, file) {
   const isVideo = file.type.startsWith('video/') || isVideoName(file.name);
   const isAudio = file.type.startsWith('audio/') || isAudioName(file.name);
   if (!(file.type.startsWith('image/') || (kind === 'target' && isVideo) || (kind === 'source' && isAudio))) return;
-  const item = { id: uuid(), name: file.name, url: URL.createObjectURL(file), progress: 0, done: false, error: null, isVideo: kind === 'target' && isVideo, isAudio: kind === 'source' && isAudio, video: null };
+  const item = { id: uuid(), file, name: file.name, url: URL.createObjectURL(file), progress: 0, done: false, error: null, lost: false, isVideo: kind === 'target' && isVideo, isAudio: kind === 'source' && isAudio, video: null };
   if (item.isAudio) state.sources = state.sources.filter(s => !s.isAudio);   // one audio track at a time
   if (kind === 'target') {
     if (state.target) URL.revokeObjectURL(state.target.url);
@@ -444,18 +447,30 @@ function addFile(kind, file) {
   else state.sources.push(item);
   render();
   schedulePreview(); camSync();
-  const xhr = new XMLHttpRequest();
-  xhr.open('PUT', `/api/uploads/${item.id}?name=${encodeURIComponent(file.name)}`);
-  xhr.upload.onprogress = e => { item.progress = e.loaded / e.total; renderThumbs(); };
+  upload(item);
+}
+/** Send an item's file under its id. Sending it again (after a server restart) replaces any earlier attempt. */
+function upload(item) {
+  item.xhr?.abort();
+  Object.assign(item, { progress: 0, done: false, error: null, lost: false });
+  const xhr = item.xhr = new XMLHttpRequest();
+  const current = () => item.xhr === xhr;
+  xhr.open('PUT', `/api/uploads/${item.id}?name=${encodeURIComponent(item.name)}`);
+  xhr.upload.onprogress = e => { if (current()) { item.progress = e.loaded / e.total; renderThumbs(); } };
   xhr.onload = () => {
+    if (!current()) return;
+    item.xhr = null;
     item.done = xhr.status < 300; item.error = item.done ? null : (xhr.responseText || 'upload failed'); item.progress = 1;
     if (item.done && item.isVideo) { try { item.video = JSON.parse(xhr.responseText).video; } catch {} }
     renderThumbs(); scheduleFaces();
     if (item.video) { refreshers.forEach(f => f()); renderFramebar(); if (state.target === item) schedulePreview(); }
   };
-  xhr.onerror = () => { item.error = 'upload failed'; renderThumbs(); };
-  xhr.send(file);
+  // the server could not be reached: sent again once it can
+  xhr.onerror = () => { if (current()) { item.xhr = null; item.error = 'upload failed'; item.lost = true; renderThumbs(); } };
+  xhr.send(item.file);
+  renderThumbs();
 }
+const uploadItems = () => [state.target, ...state.sources].filter(Boolean);
 function removeSource(id) {
   const gone = sourceImages().findIndex(s => s.id === id);
   const groups = gone >= 0 ? people() : [];   // the source faces, with the letters they have before the image goes
@@ -1116,7 +1131,21 @@ function renderQueue() {
 /* ---------- readiness meter ---------- */
 function renderReadiness() {
   const r = state.readiness, btn = $('#readiness');
-  if (!r) return;
+  // Without a connection the last readiness is stale (a restarted server has none of those models loaded): show that
+  // the server is being looked for, not a frozen meter.
+  const offline = !state.connected || !r;
+  btn.classList.toggle('offline', offline);
+  if (offline) {
+    btn.classList.remove('ready', 'failed');
+    $('#readiness-label').textContent = state.wasConnected ? 'Server unreachable · reconnecting…' : 'Connecting…';
+    $('#meter-fill').style.width = '';
+    $('#readiness-pct').textContent = '';
+    const detail = $('#readiness-detail');
+    if (!detail.hidden) detail.replaceChildren(el('div', { className: 'offline-note', textContent: state.wasConnected
+      ? 'Lost the connection to the server; retrying every few seconds. Your files and settings stay here and are sent again once it is back.'
+      : 'Waiting for the server to answer…' }));
+    return;
+  }
   const total = r.required.length, ready = r.required.filter(u => u.phase === 'ready' || u.phase === 'released').length;
   btn.classList.toggle('ready', r.ready);
   btn.classList.toggle('failed', r.failed);
@@ -1440,9 +1469,25 @@ function connect() {
   });
   es.addEventListener('stored', e => { state.stored = JSON.parse(e.data); renderJobs(); });
   es.addEventListener('benchmark', e => { state.bench = JSON.parse(e.data); renderBench(); });
-  es.onerror = () => { $('#readiness-label').textContent = 'Reconnecting…'; };
-  es.onopen = syncSettings;
+  es.addEventListener('server', e => {
+    const { instance, version, page } = JSON.parse(e.data), restarted = state.instance && state.instance !== instance;
+    state.instance = instance; state.page = page;
+    // A different build serves different page files: this page keeps working as well as it can, but offers a reload.
+    $('#update-bar').hidden = !RUNTIME.page || page === RUNTIME.page || page === state.updateDeclined;
+    $('#update-to').textContent = version && version !== RUNTIME.version ? ` to v${version}` : '';
+    // A restarted server has forgotten every upload, so whatever waits on them would wait forever: send them all
+    // again. Otherwise only the uploads the lost connection broke off.
+    uploadItems().filter(it => restarted || it.lost).forEach(upload);
+    schedulePreview(); scheduleFaces(); camSync();
+  });
+  es.onerror = () => { state.connected = false; renderReadiness(); };
+  es.onopen = () => { state.connected = state.wasConnected = true; syncSettings(); };   // the readiness event that follows redraws
+  renderReadiness();
 }
+
+if (RUNTIME.version) $('#brand-version').textContent = 'v' + RUNTIME.version;
+$('#update-reload').onclick = () => location.reload();
+$('#update-later').onclick = () => { $('#update-bar').hidden = true; state.updateDeclined = state.page; };
 
 function render() { refreshers.forEach(f => f()); renderThumbs(); renderStage(); renderRun(); renderCam(); scheduleFaces(); }
 buildControls(); wireDrop('source'); wireDrop('target'); render(); connect();

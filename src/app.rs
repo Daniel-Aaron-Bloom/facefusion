@@ -37,6 +37,9 @@ pub struct AppState {
     live_sessions: AtomicUsize,
     /// Cancelled when the server is asked to stop: open streams end and running work is cancelled.
     shutdown: CancellationToken,
+    /// Differs every time the server starts. The UI keeps uploads and settings that only lived in a previous server's
+    /// memory; seeing a new instance tells it to send them again.
+    pub instance: String,
 }
 
 impl AppState {
@@ -57,6 +60,7 @@ impl AppState {
             video_memory_strategy: Mutex::new(RuntimeOptions::default().video_memory_strategy),
             live_sessions: AtomicUsize::new(0),
             shutdown: CancellationToken::new(),
+            instance: new_instance(),
             config,
         });
         Ok((app, queue))
@@ -126,4 +130,13 @@ impl Drop for LiveSession {
     fn drop(&mut self) {
         self.0.live_sessions.fetch_sub(1, Ordering::Relaxed);
     }
+}
+
+/// Process id and start time: unique enough to tell one run of the server from the next.
+fn new_instance() -> String {
+    let started = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    format!("{:x}-{started:x}", std::process::id())
 }

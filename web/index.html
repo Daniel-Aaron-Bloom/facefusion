@@ -9,14 +9,19 @@
 </head>
 <body>
 <header>
-  <div class="brand">FaceFusion</div>
-  <button id="readiness" class="readiness" aria-expanded="false" aria-controls="readiness-detail">
+  <div class="brand">FaceFusion <span class="brand-version" id="brand-version"></span></div>
+  <button id="readiness" class="readiness offline" aria-expanded="false" aria-controls="readiness-detail">
     <span class="readiness-label" id="readiness-label">Connecting…</span>
     <span class="meter"><span class="meter-fill" id="meter-fill"></span></span>
     <span class="readiness-pct" id="readiness-pct"></span>
   </button>
   <div id="readiness-detail" class="readiness-detail" hidden></div>
 </header>
+<div id="update-bar" class="update-bar" role="status" hidden>
+  <div class="update-text"><b>FaceFusion was updated<span id="update-to"></span> while this page was open.</b> Reload to use the new version: your settings are kept, picked files need to be added again.</div>
+  <button id="update-later" class="update-later">Later</button>
+  <button id="update-reload" class="primary">Reload</button>
+</div>
 
 <main>
   <aside id="controls" aria-label="Settings"></aside>
