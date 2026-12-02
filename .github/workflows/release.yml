@@ -111,12 +111,16 @@ jobs:
           path: artifacts
       - name: Unpack the binaries for the image
         run: |
+          # download-artifact only puts each artifact in its own folder when the pattern matches several of them, so
+          # look for the archives by name instead of by folder (OpenVINO is amd64 only and lands directly in artifacts/).
           for pair in x86_64:amd64 aarch64:arm64; do
             from=${pair%%:*}; to=${pair##*:}
-            [ -d artifacts/package-linux-$from-${{ matrix.variant }} ] || continue
+            archive=$(find artifacts -name "*-linux-$from-${{ matrix.variant }}.tar.gz" | head -n 1)
+            [ -n "$archive" ] || continue
             mkdir -p dist/linux-$to
-            tar -xzf artifacts/package-linux-$from-${{ matrix.variant }}/*.tar.gz --strip-components=1 -C dist/linux-$to
+            tar -xzf "$archive" --strip-components=1 -C dist/linux-$to
           done
+          ls dist/*/facefusion
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
       - name: Publish?
