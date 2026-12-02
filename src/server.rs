@@ -122,7 +122,11 @@ pub fn router(app: Arc<AppState>) -> Router {
     Router::new()
         .route("/api/events", get(events))
         .route("/api/settings", put(put_settings))
-        .route("/api/uploads/{id}", put(put_upload))
+        .route("/api/uploads/{id}", get(get_upload).put(put_upload))
+        .route(
+            "/api/recovery/{id}",
+            get(get_recovery).post(keep_for_recovery),
+        )
         .route("/api/preview", post(post_preview))
         .route("/api/faces", post(post_faces))
         .route("/api/webcam", get(webcam::socket))
@@ -310,6 +314,8 @@ async fn put_settings(State(app): Shared, Json(settings): Json<Settings>) -> Sta
 #[derive(Deserialize)]
 struct UploadQuery {
     name: String,
+    /// Keep the upload through server restarts under this recovery id (see [`crate::uploads`]).
+    keep: Option<ClientId>,
 }
 
 /// What an upload turned out to be, as the UI is told.
@@ -363,7 +369,15 @@ async fn put_upload(
         .unwrap_or("bin");
     let path = app.uploads.dir.join(format!("{id}.{ext}"));
     match receive_upload(&app, &id, &q.name, path.clone(), body).await {
-        Ok(kind) => Ok(Json(kind)),
+        Ok(kind) => {
+            if let Some(recovery) = &q.keep
+                && let Err(error) = app.uploads.keep(&id, recovery)
+            {
+                // the upload itself is fine; only a reload would lose it
+                tracing::warn!("cannot keep upload {id}: {error}");
+            }
+            Ok(Json(kind))
+        }
         Err(error) => {
             // whatever arrived of a broken upload is of no use to anyone
             let _ = tokio::fs::remove_file(&path).await;
@@ -371,6 +385,37 @@ async fn put_upload(
             Err(error)
         }
     }
+}
+
+/// An upload's bytes, for a page that no longer has the file it picked (it reloaded and recovered its uploads).
+async fn get_upload(State(app): Shared, Path(id): Path<ClientId>, req: Request) -> Response {
+    match app.uploads.get(&id) {
+        Some(upload) => serve_file(upload.path, req).await,
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+/// The ids of the uploads kept under a recovery id that the server still has.
+async fn get_recovery(State(app): Shared, Path(id): Path<ClientId>) -> Json<Vec<ClientId>> {
+    Json(app.uploads.recover(&id))
+}
+
+#[derive(Deserialize)]
+struct KeepRequest {
+    ids: Vec<ClientId>,
+}
+
+/// Keep uploads that already arrived under a recovery id, for a page about to reload; answers the ids that were kept.
+async fn keep_for_recovery(
+    State(app): Shared,
+    Path(id): Path<ClientId>,
+    Json(req): Json<KeepRequest>,
+) -> Json<Vec<ClientId>> {
+    let uploads = app.clone();
+    let kept = tokio::task::spawn_blocking(move || uploads.uploads.keep_all(&req.ids, &id))
+        .await
+        .unwrap_or_default();
+    Json(kept)
 }
 
 async fn post_job(State(app): Shared, Json(req): Json<jobs::JobRequest>) -> StatusCode {

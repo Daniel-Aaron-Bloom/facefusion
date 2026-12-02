@@ -223,6 +223,51 @@ async fn an_uploaded_image_is_stored_and_acknowledged() {
 }
 
 #[tokio::test]
+async fn a_kept_upload_can_be_recovered_and_fetched() {
+    let request = Request::builder()
+        .method("PUT")
+        .uri("/api/uploads/test-kept-1?name=face.png&keep=test-tab-1")
+        .body(Body::from(vec![7u8, 8, 9]))
+        .unwrap();
+    assert_eq!(call(request).await.0, StatusCode::OK);
+    let (status, body) = call(plain("GET", "/api/recovery/test-tab-1")).await;
+    assert_eq!(
+        (status, body.as_str()),
+        (StatusCode::OK, r#"["test-kept-1"]"#)
+    );
+    assert_eq!(call(plain("GET", "/api/recovery/test-tab-2")).await.1, "[]");
+    let (status, body) = call(plain("GET", "/api/uploads/test-kept-1")).await;
+    assert_eq!(
+        (status, body.as_bytes()),
+        (StatusCode::OK, &[7u8, 8, 9][..])
+    );
+    assert_eq!(
+        call(plain("GET", "/api/uploads/never-sent")).await.0,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn an_upload_that_arrived_can_be_kept_afterwards() {
+    let request = Request::builder()
+        .method("PUT")
+        .uri("/api/uploads/test-later-1?name=face.png")
+        .body(Body::from(vec![1u8]))
+        .unwrap();
+    assert_eq!(call(request).await.0, StatusCode::OK);
+    let keep = r#"{"ids":["test-later-1","never-sent"]}"#;
+    let (status, body) = call(json("POST", "/api/recovery/test-tab-3", keep)).await;
+    assert_eq!(
+        (status, body.as_str()),
+        (StatusCode::OK, r#"["test-later-1"]"#)
+    );
+    assert_eq!(
+        call(plain("GET", "/api/recovery/test-tab-3")).await.1,
+        r#"["test-later-1"]"#
+    );
+}
+
+#[tokio::test]
 async fn a_step_says_where_it_goes_and_insert_and_remix_name_a_step() {
     assert_eq!(
         call(json("POST", "/api/stored-jobs", r#"{"id":"api-steps"}"#))

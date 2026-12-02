@@ -10,17 +10,24 @@
 <body>
 <header>
   <div class="brand">FaceFusion <span class="brand-version" id="brand-version"></span></div>
+  <div class="header-end">
+  <button id="reload-keep" class="icon-button" title="Reload the page, keeping your picked files" aria-label="Reload the page, keeping your picked files" hidden>↻</button>
   <button id="readiness" class="readiness offline" aria-expanded="false" aria-controls="readiness-detail">
     <span class="readiness-label" id="readiness-label">Connecting…</span>
     <span class="meter"><span class="meter-fill" id="meter-fill"></span></span>
     <span class="readiness-pct" id="readiness-pct"></span>
   </button>
+  </div>
   <div id="readiness-detail" class="readiness-detail" hidden></div>
 </header>
 <div id="update-bar" class="update-bar" role="status" hidden>
-  <div class="update-text"><b>FaceFusion was updated<span id="update-to"></span> while this page was open.</b> Reload to use the new version: your settings are kept, picked files need to be added again.</div>
+  <div class="update-text"><b>FaceFusion was updated<span id="update-to"></span> while this page was open.</b> Reload to use the new version: your settings and picked files are kept.</div>
   <button id="update-later" class="update-later">Later</button>
   <button id="update-reload" class="primary">Reload</button>
+</div>
+<div id="notice-bar" class="update-bar" role="status" hidden>
+  <div class="update-text" id="notice-text"></div>
+  <button id="notice-ok" class="update-later">OK</button>
 </div>
 
 <main>

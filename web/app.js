@@ -205,23 +205,47 @@ function addSliderReset(input, initial) {
   input.after(b); sync();
 }
 
+/* ---------- recovery: picked files that outlive a reload onto a new build ---------- */
+// While a reload is pending (the server runs a different build) uploads are kept on the server under this tab's
+// recovery id (see `uploads.rs`), and when the page goes, a record of what was picked is left in sessionStorage, which
+// outlives a reload but belongs to one tab. The next page shows those files again, served back by the server.
+const RECOVERY = 'ff.recovery';
+const tabStorage = f => { try { return f(sessionStorage); } catch { return null; } };
+let tabRecoveryId = tabStorage(s => s.getItem(RECOVERY + '.id'));
+function recoveryId() {
+  if (!tabRecoveryId) { tabRecoveryId = uuid(); tabStorage(s => s.setItem(RECOVERY + '.id', tabRecoveryId)); }
+  return tabRecoveryId;
+}
+const recovered = tabStorage(s => { const r = JSON.parse(s.getItem(RECOVERY) || 'null'); s.removeItem(RECOVERY); return r; });
+/** A kept upload as an item: it has no file here, the server serves it back. */
+const keptItem = m => ({ ...m, file: null, url: `/api/uploads/${m.id}`, progress: 1, done: true, error: null, lost: false, kept: true });
+const restoring = !!(recovered && (recovered.target || recovered.sources?.length));
+/** What a reloaded page needs to show an upload again; only those the server keeps are worth it. */
+function saveRecovery() {
+  const meta = it => it && it.done && it.kept ? { id: it.id, name: it.name, isVideo: it.isVideo, isAudio: it.isAudio, video: it.video } : null;
+  tabStorage(s => s.setItem(RECOVERY, JSON.stringify({ target: meta(state.target), sources: state.sources.map(meta).filter(Boolean), frame: state.frame })));
+}
+
 /* ---------- state ---------- */
 const state = {
   settings: { ...DEFAULTS, ...JSON.parse(localStorage.getItem('ff.settings') || '{}') },
-  sources: [], target: null,
+  sources: restoring ? recovered.sources.map(keptItem) : [], target: restoring && recovered.target ? keptItem(recovered.target) : null,
+  keeping: false,   // a reload is pending: uploads are kept for the next page
   instance: null,   // the server's, from the event stream: a new one means it restarted
   connected: false, wasConnected: false,   // the event stream is open / has been open before
   page: null, updateDeclined: null,   // the server's page version; one whose reload was put off with Later
   jobs: [], readiness: null, view: 'preview', activeOutput: null,
   live: localStorage.getItem('ff.live') !== '0',
-  frame: 0,
+  frame: restoring ? recovered.frame || 0 : 0,
   stored: { drafted: [], queued: [], completed: [], failed: [] }, selectedJob: localStorage.getItem('ff.job') || '', jobMessage: '', jobError: false,
   bench: { running: false, current: null, results: [], error: null }, benchRes: JSON.parse(localStorage.getItem('ff.benchRes') || '["240p","720p"]'),
   preview: null, previewBusy: '', previewError: '',   // preview: { url, tier, subject }
 };
-// what was picked and painted belongs to the pictures it was done in, and those are gone
-Object.assign(state.settings, { source_face_mode: 'blend', source_face_picks: [], source_face_targets: [], source_face_assignments: [], source_face_rest: null, reference_face_position: 0 });
-if (state.settings.face_selector_mode === 'picked') state.settings.face_selector_mode = 'reference';
+// what was picked and painted belongs to the pictures it was done in, and those are gone (unless they were recovered)
+if (!restoring) {
+  Object.assign(state.settings, { source_face_mode: 'blend', source_face_picks: [], source_face_targets: [], source_face_assignments: [], source_face_rest: null, reference_face_position: 0 });
+  if (state.settings.face_selector_mode === 'picked') state.settings.face_selector_mode = 'reference';
+}
 const refreshers = [];
 let stageView = 'target';   // what the stage shows (see `renderStage`)
 /* webcam session (see the webcam section below) */
@@ -451,16 +475,18 @@ function addFile(kind, file) {
 }
 /** Send an item's file under its id. Sending it again (after a server restart) replaces any earlier attempt. */
 function upload(item) {
+  if (!item.file) return;   // recovered: the server is the only one with the bytes
   item.xhr?.abort();
   Object.assign(item, { progress: 0, done: false, error: null, lost: false });
-  const xhr = item.xhr = new XMLHttpRequest();
+  const xhr = item.xhr = new XMLHttpRequest(), keep = state.keeping;
   const current = () => item.xhr === xhr;
-  xhr.open('PUT', `/api/uploads/${item.id}?name=${encodeURIComponent(item.name)}`);
+  xhr.open('PUT', `/api/uploads/${item.id}?name=${encodeURIComponent(item.name)}${keep ? '&keep=' + recoveryId() : ''}`);
   xhr.upload.onprogress = e => { if (current()) { item.progress = e.loaded / e.total; renderThumbs(); } };
   xhr.onload = () => {
     if (!current()) return;
     item.xhr = null;
     item.done = xhr.status < 300; item.error = item.done ? null : (xhr.responseText || 'upload failed'); item.progress = 1;
+    item.kept = item.done && (keep || item.kept);
     if (item.done && item.isVideo) { try { item.video = JSON.parse(xhr.responseText).video; } catch {} }
     renderThumbs(); scheduleFaces();
     if (item.video) { refreshers.forEach(f => f()); renderFramebar(); if (state.target === item) schedulePreview(); }
@@ -471,6 +497,20 @@ function upload(item) {
   renderThumbs();
 }
 const uploadItems = () => [state.target, ...state.sources].filter(Boolean);
+/** Recovered uploads have no file here to send again: the ones the server no longer has are dropped, with a note. */
+async function dropUnkept() {
+  const fileless = uploadItems().filter(it => !it.file);
+  if (!fileless.length) return;
+  let have;
+  try { have = new Set(await (await fetch(`/api/recovery/${recoveryId()}`)).json()); } catch { return; }
+  const gone = uploadItems().filter(it => !it.file && !have.has(it.id));
+  if (!gone.length) return;
+  gone.forEach(it => it === state.target ? removeTarget() : removeSource(it.id));
+  const names = gone.map(it => it.name).join(', ');
+  notice(`The server no longer has ${names}. Add ${gone.length > 1 ? 'them' : 'it'} again to use ${gone.length > 1 ? 'them' : 'it'}.`);
+}
+function notice(text) { $('#notice-text').textContent = text; $('#notice-bar').hidden = false; }
+$('#notice-ok').onclick = () => { $('#notice-bar').hidden = true; };
 function removeSource(id) {
   const gone = sourceImages().findIndex(s => s.id === id);
   const groups = gone >= 0 ? people() : [];   // the source faces, with the letters they have before the image goes
@@ -506,6 +546,7 @@ function faceRow() {
   return row;
 }
 function renderThumbs() {
+  $('#reload-keep').hidden = !uploadItems().length;
   const fill = (host, items, remove, extra) => host.replaceChildren(...items.map(it => {
     const t = el('div', { className: 'thumb' + (it.done ? ' done' : ''), title: it.error || it.name }, it.isAudio ? el('div', { className: 'audio-tile', textContent: '♪ ' + it.name }) : it.isVideo ? el('video', { src: it.url + '#t=0.1', muted: true, preload: 'metadata' }) : el('img', { src: it.url, alt: it.name }), el('div', { className: 'up' }));
     $('.up', t).style.width = (it.progress * 100) + '%';
@@ -1470,14 +1511,17 @@ function connect() {
   es.addEventListener('stored', e => { state.stored = JSON.parse(e.data); renderJobs(); });
   es.addEventListener('benchmark', e => { state.bench = JSON.parse(e.data); renderBench(); });
   es.addEventListener('server', e => {
-    const { instance, version, page } = JSON.parse(e.data), restarted = state.instance && state.instance !== instance;
+    const { instance, version, page } = JSON.parse(e.data), first = !state.instance, restarted = !first && state.instance !== instance;
     state.instance = instance; state.page = page;
-    // A different build serves different page files: this page keeps working as well as it can, but offers a reload.
-    $('#update-bar').hidden = !RUNTIME.page || page === RUNTIME.page || page === state.updateDeclined;
+    // A different build serves different page files: this page keeps working as well as it can, but offers a reload,
+    // and from now on its uploads are kept for the page that comes after it.
+    if (RUNTIME.page && page !== RUNTIME.page) state.keeping = true;
+    $('#update-bar').hidden = !state.keeping || page === state.updateDeclined;
     $('#update-to').textContent = version && version !== RUNTIME.version ? ` to v${version}` : '';
-    // A restarted server has forgotten every upload, so whatever waits on them would wait forever: send them all
-    // again. Otherwise only the uploads the lost connection broke off.
-    uploadItems().filter(it => restarted || it.lost).forEach(upload);
+    // A restarted server has forgotten every upload it was not keeping, so whatever waits on them would wait forever:
+    // send them all again. Otherwise only the uploads the lost connection broke off, and those not kept yet.
+    uploadItems().filter(it => restarted || it.lost || (state.keeping && !it.kept)).forEach(upload);
+    if (first || restarted) dropUnkept();
     schedulePreview(); scheduleFaces(); camSync();
   });
   es.onerror = () => { state.connected = false; renderReadiness(); };
@@ -1486,7 +1530,33 @@ function connect() {
 }
 
 if (RUNTIME.version) $('#brand-version').textContent = 'v' + RUNTIME.version;
-$('#update-reload').onclick = () => location.reload();
+/** Reload, keeping the picked files: wait for the uploads still on their way (the reload would cut them off), have
+ *  the server keep every one that arrived, then go. The record for the next page is written as this one goes. */
+async function reloadKeepingFiles(button, busy) {
+  const label = button.textContent;
+  button.disabled = true; button.classList.add('busy'); if (busy) button.textContent = busy;
+  while (uploadItems().some(it => it.xhr)) await new Promise(r => setTimeout(r, 200));
+  const arrived = uploadItems().filter(it => it.done);
+  try {
+    if (arrived.length) {
+      const res = await fetch(`/api/recovery/${recoveryId()}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: arrived.map(it => it.id) }) });
+      if (!res.ok) throw new Error(await res.text());
+      const kept = new Set(await res.json());
+      arrived.forEach(it => { it.kept = kept.has(it.id); });
+    }
+  } catch {
+    button.disabled = false; button.classList.remove('busy'); button.textContent = label;
+    notice('The server cannot be reached, so your files could not be kept. Try again once it is back.');
+    return;
+  }
+  state.keeping = true;
+  location.reload();
+}
+$('#update-reload').onclick = e => reloadKeepingFiles(e.currentTarget, 'Saving files…');
+$('#reload-keep').onclick = e => reloadKeepingFiles(e.currentTarget);
+addEventListener('pagehide', () => { if (state.keeping) saveRecovery(); });
+// back from the page cache, this page is still here: the record it left is not for anyone
+addEventListener('pageshow', e => { if (e.persisted) tabStorage(s => s.removeItem(RECOVERY)); });
 $('#update-later').onclick = () => { $('#update-bar').hidden = true; state.updateDeclined = state.page; };
 
 function render() { refreshers.forEach(f => f()); renderThumbs(); renderStage(); renderRun(); renderCam(); scheduleFaces(); }

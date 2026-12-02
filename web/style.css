@@ -13,6 +13,13 @@ header { position: relative; display: flex; align-items: center; justify-content
 
 .readiness { display: flex; align-items: center; gap: 10px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 6px 14px; cursor: pointer; font: inherit; }
 .readiness:hover { border-color: #3a414d; }
+.header-end { display: flex; align-items: center; gap: 8px; }
+.icon-button { width: 30px; height: 30px; display: grid; place-items: center; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); border-radius: 999px; cursor: pointer; font: inherit; font-size: 15px; line-height: 1; padding: 0; }
+.icon-button:hover:not(:disabled) { border-color: #3a414d; color: var(--text); }
+.icon-button:disabled { cursor: progress; }
+.icon-button.busy { animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .icon-button.busy { animation: none; opacity: .5; } }
 .readiness-label { color: var(--muted); font-size: 12.5px; }
 .readiness-pct { font-variant-numeric: tabular-nums; min-width: 3ch; text-align: right; font-size: 12.5px; }
 .meter { width: 140px; height: 6px; background: #0b0d10; border-radius: 99px; overflow: hidden; }
