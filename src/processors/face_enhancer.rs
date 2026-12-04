@@ -20,7 +20,8 @@ fn enhance_face(ctx: &Ctx, face: &Face, frame: &mut Img) -> Result<()> {
 
     let (crop, affine) =
         crate::faces::warp_face_by_landmark_5(frame, &face.lm5_68, model.template()?, size);
-    let masks_list = ctx.standard_masks(&crop)?;
+    let mut masks_list = ctx.standard_masks(&crop)?;
+    masks_list.push(ctx.own_part(face, frame, &affine, crop.w, crop.h));
 
     let data = crop.to_nchw(255.0, [0.5; 3], [0.5; 3]);
     let mut inputs = vec![Input::new(

@@ -122,6 +122,7 @@ fn sync_lip(ctx: &Ctx, face: &Face, frame: &mut Img) -> Result<()> {
                 .warp_affine(&area_matrix.inverse(), 512, 512, Border::Replicate)
         }
     };
+    masks_list.push(ctx.own_part(face, frame, &affine, crop.w, crop.h));
     paste_back(frame, &crop, &masks::min_masks(&masks_list), &affine);
     Ok(())
 }

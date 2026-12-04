@@ -32,7 +32,8 @@ fn modify_age(ctx: &Ctx, face: &Face, frame: &mut Img) -> Result<()> {
 
     if s.age_modifier.model == "fran" {
         let (crop, affine) = warp_face_by_landmark_5(frame, lm5, target_template, target_size);
-        let masks_list = ctx.standard_masks(&crop)?;
+        let mut masks_list = ctx.standard_masks(&crop)?;
+        masks_list.push(ctx.own_part(face, frame, &affine, crop.w, crop.h));
         let (shape, data) = tensor(&crop, mean, std);
         let age = face.mean_age();
         let direction: Vec<f32> = [age, age + f32::from(s.age_modifier.direction.get())]
@@ -65,12 +66,10 @@ fn modify_age(ctx: &Ctx, face: &Face, frame: &mut Img) -> Result<()> {
         warp_face_by_landmark_5(frame, &extend_lm5, extend_template, extend_size);
     let extend_raw = extend.clone();
 
-    let mut masks_list = vec![masks::box_mask(
-        extend.w,
-        extend.h,
-        s.mask.blur.get(),
-        Margin::default(),
-    )];
+    let mut masks_list = vec![
+        masks::box_mask(extend.w, extend.h, s.mask.blur.get(), Margin::default()),
+        ctx.own_part(face, frame, &extend_affine, extend.w, extend.h),
+    ];
     if s.mask.has(MaskType::Occlusion) {
         let occlusion = masks::occlusion_mask(ctx.engine, &crop, &s.mask)?;
         // Same (odd) matrix chain as the reference implementation: extend, then the inverse crop transform.

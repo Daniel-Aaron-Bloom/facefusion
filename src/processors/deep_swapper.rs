@@ -91,6 +91,7 @@ fn swap(ctx: &Ctx, face: &Face, frame: &mut Img) -> Result<()> {
     if s.mask.has(MaskType::Region) {
         masks_list.push(masks::region_mask(ctx.engine, &swapped, &s.mask)?);
     }
+    masks_list.push(ctx.own_part(face, frame, &affine, swapped.w, swapped.h));
     paste_back(frame, &swapped, &masks::min_masks(&masks_list), &affine);
     Ok(())
 }

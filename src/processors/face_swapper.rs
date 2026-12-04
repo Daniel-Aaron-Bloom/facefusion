@@ -24,7 +24,8 @@ pub fn run(ctx: &Ctx, frame: &mut Frame) -> Result<()> {
                 )?)
             }
         };
-        swapper.swap(&mut frame.img, face)?;
+        let neighbours = ctx.neighbours(face, &frame.img);
+        swapper.swap(&mut frame.img, face, &neighbours)?;
         ctx.cancel.check()?;
     }
     Ok(())

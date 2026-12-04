@@ -18,8 +18,8 @@ use crate::error::CancellationToken;
 use crate::model_name::{Family, Model};
 use crate::{
     engine::Engine,
-    faces::Face,
-    imgops::{Border, Image, Img, Mask, blend, lab_to_rgb, lab8_to_rgb, rgb_to_lab, rgb_to_lab8},
+    faces::{BBox, Face},
+    imgops::{Affine, Border, Image, Img, Mask, blend, lab_to_rgb, lab8_to_rgb, rgb_to_lab, rgb_to_lab8},
     masks,
     options::{
         ColorizerKind, DebuggerItem, ExpressionArea, LipSyncerKind, Margin, MaskArea, MaskType,
@@ -31,6 +31,7 @@ use crate::{
     unit_id::UnitId,
 };
 use anyhow::Result;
+use std::sync::Arc;
 
 pub struct Ctx<'a> {
     pub engine: &'a Engine,
@@ -42,6 +43,9 @@ pub struct Ctx<'a> {
     pub orig: &'a Img,
     /// Selected faces, in `orig` coordinates.
     pub faces: &'a [Face],
+    /// Every face found on the frame, in `orig` coordinates, the ones no processor works on too: the neighbours a face's
+    /// crop must not be put back over.
+    pub everyone: &'a [Face],
     /// The faces the face swapper swaps, which are `faces` unless target faces were picked.
     pub swap_faces: &'a [Face],
     /// The source face (an index into `source.identities`) each of `swap_faces` takes; `None`: the face is left alone.
@@ -81,6 +85,27 @@ impl Ctx<'_> {
             frame.h as f64 / self.orig.h as f64,
         );
         faces.iter().map(|f| scale_face(f, kx, ky)).collect()
+    }
+
+    /// The part of a `w`×`h` crop of `face` (scaled to `frame`) that is that face's, not one of its neighbours' (see
+    /// [`masks::own_part`]). `affine` takes `frame` to the crop.
+    pub fn own_part(&self, face: &Face, frame: &Img, affine: &Affine, w: usize, h: usize) -> Mask {
+        masks::own_part(
+            w,
+            h,
+            &affine.inverse(),
+            &face.bbox,
+            &self.neighbours(face, frame),
+        )
+    }
+
+    /// The boxes of the frame's other faces than `face`, scaled to `frame`.
+    pub fn neighbours(&self, face: &Face, frame: &Img) -> Vec<BBox> {
+        self.scaled(self.everyone, frame)
+            .into_iter()
+            .filter(|other| !Arc::ptr_eq(&other.embedding, &face.embedding))
+            .map(|other| other.bbox)
+            .collect()
     }
 
     /// Box mask, plus the occluder when enabled — what the enhancer/editor/age/expression processors use.

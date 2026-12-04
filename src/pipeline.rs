@@ -400,6 +400,8 @@ pub struct Staged<'a> {
     orig: &'a Img,
     voice: Option<&'a [f32]>,
     selection: Selection,
+    /// Every face found on the frame.
+    everyone: Vec<Face>,
     /// What the faces that chose their own settings are processed with.
     groups: Vec<Settings>,
     parts: Vec<Part>,
@@ -419,6 +421,7 @@ impl<'a> Staged<'a> {
             targets,
             voice,
         } = job;
+        let everyone = detected.clone();
         let selection = if s.needs_faces() {
             Selection::of(s, source, detected, reference, targets)
         } else {
@@ -446,6 +449,7 @@ impl<'a> Staged<'a> {
             orig,
             voice,
             selection,
+            everyone,
             groups,
             parts,
             order,
@@ -474,6 +478,7 @@ impl<'a> Staged<'a> {
             source: self.source,
             orig: self.orig,
             faces: &self.selection.faces,
+            everyone: &self.everyone,
             swap_faces: &self.selection.swap_faces,
             cast: &self.selection.cast,
             voice: self.voice,

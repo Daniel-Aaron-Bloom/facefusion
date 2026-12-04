@@ -559,3 +559,240 @@ async fn a_video_is_the_same_when_the_models_do_not_all_fit() {
     }
     app.work.engine.set_memory_limit(0);
 }
+
+/// The pixels of a picture, RGB, row by row, and its width.
+fn rgb_of(path: &Path) -> (Vec<u8>, usize) {
+    let width = Command::new("ffprobe")
+        .args([
+            "-v",
+            "error",
+            "-show_entries",
+            "stream=width",
+            "-of",
+            "csv=p=0",
+        ])
+        .arg(path)
+        .output()
+        .unwrap();
+    let width = String::from_utf8_lossy(&width.stdout)
+        .trim()
+        .parse()
+        .unwrap();
+    let out = Command::new("ffmpeg")
+        .args(["-v", "error", "-i"])
+        .arg(path)
+        .args(["-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    (out.stdout, width)
+}
+
+/// How far apart two pictures are inside a box (`[x1, y1, x2, y2]` as parts of the picture): the mean of the absolute
+/// differences of the channels.
+fn difference_within(a: &(Vec<u8>, usize), b: &(Vec<u8>, usize), place: [f64; 4]) -> f64 {
+    let (w, h) = (a.1, a.0.len() / 3 / a.1);
+    let [x1, y1, x2, y2] = [
+        place[0] * w as f64,
+        place[1] * h as f64,
+        place[2] * w as f64,
+        place[3] * h as f64,
+    ]
+    .map(|v| v as usize);
+    let (mut sum, mut n) = (0.0, 0);
+    for y in y1..y2 {
+        for x in x1..x2 {
+            for c in 0..3 {
+                let i = (y * w + x) * 3 + c;
+                sum += f64::from(a.0[i].abs_diff(b.0[i]));
+                n += 1;
+            }
+        }
+    }
+    sum / f64::from(n)
+}
+
+/// Runs `settings` on a still and returns where the result was written.
+async fn run_still(
+    app: &Arc<AppState>,
+    settings: Settings,
+    sources: &[PathBuf],
+    target: &Path,
+    name: &str,
+) -> PathBuf {
+    prepared(app, &settings).await;
+    let (app2, sources, target) = (app.clone(), sources.to_vec(), target.to_path_buf());
+    let id = run_id(name);
+    let out = tokio::task::spawn_blocking(move || {
+        let req = RunRequest {
+            settings: &settings,
+            sources: &sources,
+            target: &target,
+            media: Media::Image(ImageFormat::Png),
+            run_id: &id,
+        };
+        pipeline::run(&app2.work, &req, Control::quiet(&CancellationToken::new()))
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    let path = app.work.outputs_dir().join(&out);
+    if let Ok(dir) = std::env::var("FACEFUSION_TEST_DUMP") {
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::copy(&path, Path::new(&dir).join(format!("{}.png", name.replace(' ', "-")))).unwrap();
+    }
+    path
+}
+
+// where the faces of `overlapping_pair` are found (parts of the picture; they overlap), and the parts of them only one
+// face covers
+const BEHIND: [f64; 4] = [0.192, 0.074, 0.405, 0.663];
+const FRONT: [f64; 4] = [0.363, 0.216, 0.628, 0.888];
+const BEHIND_ALONE: [f64; 4] = [0.192, 0.074, 0.363, 0.663];
+const FRONT_ALONE: [f64; 4] = [0.405, 0.216, 0.628, 0.888];
+
+/// Two people, one in front of the other, written into `dir`: the person of the source picture, cut out by the
+/// background remover, in front of the person in a frame of the clip.
+async fn overlapping_pair(app: &Arc<AppState>, dir: &Path) -> PathBuf {
+    use serde_json::json;
+    let cut_out = run_still(
+        app,
+        settings(json!({ "processors": ["background_remover"], "background_remover_model": "u2net_human" })),
+        &[],
+        &root().join(".assets/examples/source.jpg"),
+        "pair cut out",
+    )
+    .await;
+    let pair = dir.join("pair.png");
+    let status = Command::new("ffmpeg")
+        .args(["-v", "error", "-y", "-i"])
+        .arg(root().join(".assets/examples/target-360p.mp4"))
+        .arg("-i")
+        .arg(&cut_out)
+        .args([
+            "-filter_complex",
+            "[0]select=eq(n\\,100)[a];[1]scale=320:320[f];[a][f]overlay=150:10",
+            "-frames:v",
+            "1",
+        ])
+        .arg(&pair)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    if let Ok(dir) = std::env::var("FACEFUSION_TEST_DUMP") {
+        std::fs::copy(&pair, Path::new(&dir).join("pair-input.png")).unwrap();
+    }
+    pair
+}
+
+/// Two people, one in front of the other: a face group edits one of them, and the other keeps the defaults (no edit),
+/// even though their boxes overlap and each one's crop covers the other.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "runs the real models and ffmpeg; needs .assets/models"]
+async fn a_face_group_edit_stays_on_its_face() {
+    use serde_json::json;
+    let app = app();
+    let work = scratch();
+    let pair = overlapping_pair(&app, work.path()).await;
+    // one face picked, and its mouth opened by as much as `open`
+    let edit = |picked: [f64; 4], open: f64| {
+        settings(json!({
+            "processors": ["face_editor"],
+            "face_selector_mode": "many",
+            "source_face_targets": [{
+                "samples": [{ "frame": 0, "bbox": picked }],
+                "overrides": { "face_editor_lip_open_ratio": open },
+            }],
+            "execution_thread_count": 1,
+        }))
+    };
+    // the first load of the editor's models may draw a few pixels differently (`CoreML`): one run to warm up; each
+    // edit is compared with the same face picked and not edited, since the faces are processed in the same order then
+    // (a face is cropped from the frame as the faces before it left it)
+    let runs = [
+        ("pair warm up", edit(FRONT, 0.0)),
+        ("pair front picked", edit(FRONT, 0.0)),
+        ("pair front edited", edit(FRONT, 1.0)),
+        ("pair behind picked", edit(BEHIND, 0.0)),
+        ("pair behind edited", edit(BEHIND, 1.0)),
+    ];
+    let mut pictures = Vec::new();
+    for (name, settings) in runs {
+        pictures.push(rgb_of(&run_still(&app, settings, &[], &pair, name).await));
+    }
+    let moved = |run: usize, place| difference_within(&pictures[run - 1], &pictures[run], place);
+    let (front, behind) = (moved(2, FRONT_ALONE), moved(2, BEHIND_ALONE));
+    println!("RESULT front edited: front face moved {front:.3}, face behind moved {behind:.3}");
+    let (front2, behind2) = (moved(4, FRONT_ALONE), moved(4, BEHIND_ALONE));
+    println!("RESULT behind edited: front face moved {front2:.3}, face behind moved {behind2:.3}");
+    assert!(front > 2.0 && behind2 > 2.0, "the picked face was edited");
+    assert!(behind < 0.1, "the face behind kept the defaults");
+    assert!(front2 < 0.1, "the face in front kept the defaults");
+}
+
+/// Each processor that works on faces, chosen by a face group for one of two overlapping faces, changes that face and
+/// not the other one, which only the editor (with nothing to edit) went over.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "runs the real models and ffmpeg; needs .assets/models"]
+async fn every_face_processor_stays_on_its_face() {
+    use serde_json::json;
+    let app = app();
+    let work = scratch();
+    let pair = overlapping_pair(&app, work.path()).await;
+    // the swapper puts the person of the clip on the picked face
+    let still = work.path().join("still.png");
+    let status = Command::new("ffmpeg")
+        .args(["-v", "error", "-y", "-i"])
+        .arg(root().join(".assets/examples/target-360p.mp4"))
+        .args(["-vf", "select=eq(n\\,100)", "-frames:v", "1"])
+        .arg(&still)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let sources = [still];
+    let cases = [
+        ("age modifier", json!({ "age_modifier_direction": 60 })),
+        (
+            "age modifier styleganex",
+            json!({ "age_modifier_model": "styleganex_age", "age_modifier_direction": 60 }),
+        ),
+        ("expression restorer", json!({ "expression_restorer_factor": 100 })),
+        ("face enhancer", json!({ "face_enhancer_blend": 100 })),
+        ("deep swapper", json!({ "deep_swapper_morph": 100 })),
+        ("lip syncer", json!({})),
+        ("lip syncer edtalk", json!({ "lip_syncer_model": "edtalk_256" })),
+        ("face swapper", json!({})),
+    ];
+    let processor = |name: &str| name.split(' ').take(2).collect::<Vec<_>>().join("_");
+    let mut leaks = Vec::new();
+    for (name, options) in cases {
+        for (side, picked, other) in [("front", FRONT, BEHIND_ALONE), ("behind", BEHIND, FRONT_ALONE)] {
+            // the editor alone, or the editor and the processor, for the picked face
+            let group = |with: bool| {
+                let mut overrides = options.clone();
+                let processors = if with { vec!["face_editor".to_string(), processor(name)] } else { vec!["face_editor".to_string()] };
+                overrides.as_object_mut().unwrap().insert("processors".into(), json!(processors));
+                settings(json!({
+                    "processors": ["face_editor"],
+                    "face_selector_mode": "many",
+                    "source_face_targets": [{ "samples": [{ "frame": 0, "bbox": picked }], "overrides": overrides }],
+                    "execution_thread_count": 1,
+                }))
+            };
+            // a warm-up first: the first load of a model may draw a few pixels differently (`CoreML`)
+            let label = format!("pair {name} {side}");
+            run_still(&app, group(true), &sources, &pair, &format!("{label} warm up")).await;
+            let without = rgb_of(&run_still(&app, group(false), &sources, &pair, &format!("{label} without")).await);
+            let with = rgb_of(&run_still(&app, group(true), &sources, &pair, &format!("{label} with")).await);
+            let (own, others) = (
+                difference_within(&without, &with, if side == "front" { FRONT_ALONE } else { BEHIND_ALONE }),
+                difference_within(&without, &with, other),
+            );
+            println!("RESULT {name}, {side} picked: picked face moved {own:.3}, the other {others:.3}");
+            if own < 0.5 || others >= 0.1 {
+                leaks.push(format!("{name}, {side} picked: {own:.3} / {others:.3}"));
+            }
+        }
+    }
+    assert!(leaks.is_empty(), "picked face unchanged or the other changed: {leaks:?}");
+}

@@ -23,7 +23,11 @@ fn edit_face(ctx: &Ctx, face: &Face, frame: &mut Img) -> Result<()> {
 
     let lm5 = super::age_modifier::scale_landmark_5(&face.lm5_68, 1.5);
     let (crop, affine) = warp_face_by_landmark_5(frame, &lm5, model.template()?, size);
-    let box_mask = masks::box_mask(crop.w, crop.h, s.mask.blur.get(), Margin::default());
+    // the crop reaches over the faces nearby: they keep what they were given
+    let mask = masks::min_masks(&[
+        masks::box_mask(crop.w, crop.h, s.mask.blur.get(), Margin::default()),
+        ctx.own_part(face, frame, &affine, crop.w, crop.h),
+    ]);
 
     let shape = lp::input_shape(size);
     let data = lp::prepare_crop(&crop, size);
@@ -71,7 +75,7 @@ fn edit_face(ctx: &Ctx, face: &Face, frame: &mut Img) -> Result<()> {
             .data,
     )?;
     let edited = lp::generate(ctx.engine, &unit, &feature, &stitched, &target_points)?;
-    paste_back(frame, &edited, &box_mask, &affine);
+    paste_back(frame, &edited, &mask, &affine);
     Ok(())
 }
 

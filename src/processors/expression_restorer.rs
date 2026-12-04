@@ -18,7 +18,8 @@ fn restore(ctx: &Ctx, face: &Face, temp: &mut Img) -> Result<()> {
 
     let (target_crop, _) = warp_face_by_landmark_5(ctx.orig, &face.lm5_68, template, size);
     let (temp_crop, affine) = warp_face_by_landmark_5(temp, &face.lm5_68, template, size);
-    let masks_list = ctx.standard_masks(&temp_crop)?;
+    let mut masks_list = ctx.standard_masks(&temp_crop)?;
+    masks_list.push(ctx.own_part(face, temp, &affine, temp_crop.w, temp_crop.h));
 
     let shape = lp::input_shape(size);
     let temp_data = lp::prepare_crop(&temp_crop, size);

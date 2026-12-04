@@ -3,7 +3,8 @@
 use crate::options::FileKey;
 use crate::{
     engine::Engine,
-    imgops::{Img, Mask, P2},
+    faces::BBox,
+    imgops::{Affine, Img, Mask, P2},
     infer::{self, Input},
     options::{Margin, MaskArea, Module},
     settings::MaskSettings,
@@ -159,6 +160,43 @@ pub fn region_mask(engine: &Engine, crop: &Img, settings: &MaskSettings) -> Resu
     Ok(soften(&m.resize(crop.w, crop.h)))
 }
 
+/// How far a point is from a face, in sizes of that face: 0 at the centre of its box, 1 on the oval the box holds.
+fn distance_to(face: &BBox, [x, y]: P2) -> f64 {
+    let [cx, cy] = face.centre();
+    let (rx, ry) = (face.width().max(1.0) / 2.0, face.height().max(1.0) / 2.0);
+    ((x - cx) / rx).hypot((y - cy) / ry)
+}
+
+/// How far nearer another face has to be before a point is all theirs: around the line where two faces are as near,
+/// a point is shared, so that what a face's crop puts back fades out instead of stopping at an edge.
+const SHARED: f64 = 0.15;
+
+/// The part of a `w`×`h` crop of the face `own` that is that face's and not another's: 1 where it is the nearest face (in
+/// sizes of each face, so that a large face reaches further), 0 where one of the `others` is, softly in between.
+/// `crop_to_frame` takes a point of the crop to the frame the faces were found on. A face's crop reaches past its face,
+/// over its neighbours when they stand close, and putting all of it back would give them what only this face was given.
+pub fn own_part(w: usize, h: usize, crop_to_frame: &Affine, own: &BBox, others: &[BBox]) -> Mask {
+    let mut m = Mask::new(w, h);
+    m.data.fill(1.0);
+    if others.is_empty() {
+        return m;
+    }
+    for (y, row) in m.rows_mut().enumerate() {
+        for (x, [value]) in row.iter_mut().enumerate() {
+            let (fx, fy) = crop_to_frame.apply(x as f64 + 0.5, y as f64 + 0.5);
+            let mine = distance_to(own, [fx, fy]);
+            let theirs = others
+                .iter()
+                .map(|face| distance_to(face, [fx, fy]))
+                .fold(f64::INFINITY, f64::min);
+            // smoothstep from "another face is SHARED nearer" to "this face is SHARED nearer"
+            let t = ((theirs - mine + SHARED) / (2.0 * SHARED)).clamp(0.0, 1.0);
+            *value = (t * t * (3.0 - 2.0 * t)) as f32;
+        }
+    }
+    m
+}
+
 pub fn min_masks(masks: &[Mask]) -> Mask {
     let mut out = masks[0].clone();
     for m in &masks[1..] {
@@ -180,6 +218,23 @@ mod tests {
         let m = box_mask(64, 64, 0.3, Margin::default());
         assert!(m.data[0] < 0.05);
         assert!(m.data[32 * 64 + 32] > 0.95);
+    }
+
+    #[test]
+    fn a_crop_keeps_its_own_face_and_gives_up_its_neighbours() {
+        // a crop of the frame as it is; the face of the crop on the left, a face half as large beside it
+        let identity = Affine::from_rows([1.0, 0.0, 0.0, 0.0, 1.0, 0.0]);
+        let own = BBox::new(0.0, 0.0, 40.0, 40.0);
+        let small = BBox::new(40.0, 10.0, 60.0, 30.0);
+        let m = own_part(80, 40, &identity, &own, &[small]);
+        let at = |x: usize, y: usize| m.data[y * 80 + x];
+        assert_eq!(at(20, 20), 1.0, "the middle of its own face");
+        assert_eq!(at(50, 20), 0.0, "the middle of the other face");
+        assert_eq!(at(75, 20), 0.0, "beyond the other face");
+        assert_eq!(at(36, 20), 1.0, "nearer the other box, but in sizes of each face this one's");
+        let shared = at(39, 20);
+        assert!(shared > 0.0 && shared < 1.0, "shared where they are as near");
+        assert_eq!(own_part(4, 4, &identity, &own, &[]).data, [1.0; 16], "alone, all of it");
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 use crate::{
     engine::Engine,
-    faces::{Face, warp_face_by_landmark_5, with_unit_length},
+    faces::{BBox, Face, warp_face_by_landmark_5, with_unit_length},
     imgops::{Affine, Border, Img, Mask},
     infer::{self, Input},
     masks,
@@ -201,8 +201,8 @@ impl<'a> Swapper<'a> {
         }))
     }
 
-    /// Swap `target`'s face for the source face, in `frame`.
-    pub fn swap(&self, frame: &mut Img, target: &Face) -> Result<()> {
+    /// Swap `target`'s face for the source face, in `frame`, leaving the faces in the `neighbours` boxes alone.
+    pub fn swap(&self, frame: &mut Img, target: &Face, neighbours: &[BBox]) -> Result<()> {
         let (engine, mask, opts) = (self.engine, self.mask, &self.opts);
         let total = (self.settings.pixel_boost.w / opts.size.w).max(1);
         let boost = Size::new(opts.size.w * total, opts.size.h * total);
@@ -243,6 +243,13 @@ impl<'a> Swapper<'a> {
                 Margin::default(),
             ));
         }
+        masks_list.push(masks::own_part(
+            swapped.w,
+            swapped.h,
+            &affine.inverse(),
+            &target.bbox,
+            neighbours,
+        ));
         paste_back(frame, &swapped, &masks::min_masks(&masks_list), &affine);
         Ok(())
     }
