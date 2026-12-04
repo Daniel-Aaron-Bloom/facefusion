@@ -6,7 +6,7 @@
 //!
 //! The prebuilt ONNX Runtime binaries come in fixed sets, so one build cannot contain every provider, see the README.
 
-use crate::{options::ExecutionProvider, registry::Precision, tensorrt::Level};
+use crate::{coreml, options::ExecutionProvider, tensorrt::Level};
 use ort::ep;
 // only the accelerators have an availability check to call
 #[cfg(any(
@@ -129,8 +129,8 @@ pub fn nvidia_gpu_names() -> &'static [String] {
     })
 }
 
-/// The providers for one session, in order. `precision` only matters to CoreML (half precision models run as ML
-/// Programs on CPU+GPU), `level` only to TensorRT (how hard it searches for fast kernels while building an engine).
+/// The providers for one session, in order. `coreml` only matters to CoreML (how it runs this model file, see
+/// [`coreml::Setup`]), `level` only to TensorRT (how hard it searches for fast kernels while building an engine).
 /// Caches (compiled CoreML models, TensorRT engines) live under `cache_dir`.
 // (a build without the providers that read an argument leaves it unused; a CPU-only build pushes nothing before the CPU)
 #[cfg_attr(
@@ -153,7 +153,7 @@ pub fn build(
         allow(unused_variables)
     )]
     cache_dir: &Path,
-    #[cfg_attr(not(target_os = "macos"), allow(unused_variables))] precision: Precision,
+    #[cfg_attr(not(target_os = "macos"), allow(unused_variables))] coreml: coreml::Setup,
     #[cfg_attr(not(feature = "tensorrt"), allow(unused_variables))] level: Level,
 ) -> Vec<ep::ExecutionProviderDispatch> {
     let mut providers: Vec<ep::ExecutionProviderDispatch> = Vec::new();
@@ -218,19 +218,7 @@ pub fn build(
                 providers.push(ep::MIGraphX::default().with_device_id(device).build());
             }
             #[cfg(target_os = "macos")]
-            ExecutionProvider::Coreml => {
-                let mut coreml = ep::CoreML::default()
-                    .with_specialization_strategy(
-                        ep::coreml::SpecializationStrategy::FastPrediction,
-                    )
-                    .with_model_cache_dir(cache_dir.to_string_lossy());
-                if precision == Precision::Half {
-                    coreml = coreml
-                        .with_model_format(ep::coreml::ModelFormat::MLProgram)
-                        .with_compute_units(ep::coreml::ComputeUnits::CPUAndGPU);
-                }
-                providers.push(coreml.build());
-            }
+            ExecutionProvider::Coreml => providers.extend(coreml.provider(cache_dir)),
             #[cfg(feature = "openvino")]
             ExecutionProvider::Openvino => providers.push(
                 ep::OpenVINO::default()
@@ -343,7 +331,7 @@ mod tests {
         assert_eq!(available().last(), Some(&Cpu));
         // one dispatch per accelerator plus the CPU; with nothing selected only the CPU
         assert_eq!(
-            build(&[], 0, Path::new("."), Precision::Single, Level::Fast).len(),
+            build(&[], 0, Path::new("."), coreml::Setup::Gpu, Level::Fast).len(),
             1
         );
     }

@@ -15,6 +15,7 @@ mod client_id;
 mod config;
 mod content_analyser;
 pub mod control;
+mod coreml;
 mod download;
 mod draw;
 mod engine;
@@ -56,3 +57,4 @@ mod workspace;
 
 pub use app::AppState;
 pub use config::Config;
+pub use coreml::{TRIAL_ARG as COREML_TRIAL_ARG, trial_main as coreml_trial_main};

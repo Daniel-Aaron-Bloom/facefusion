@@ -2,8 +2,9 @@
 
 use crate::{
     cache::Cache,
+    coreml::{self, Setup, Verdicts},
     onnx_init,
-    options::{ExecutionProvider, FileKey},
+    options::{ExecutionProvider, FileKey, Size},
     registry::Unit,
     residency::{
         self, Claim, Memory, MemoryProbe, NvidiaSmi, Resident, Turn, Turns, is_out_of_memory,
@@ -178,6 +179,10 @@ pub struct Engine {
     selected: RwLock<Selection>,
     /// Which TensorRT engines exist and which models were used before.
     tensorrt: Tracker,
+    /// How CoreML runs the model files the tuner has tried.
+    coreml: Verdicts,
+    /// The program that runs CoreML trials (see [`coreml::run_trials`]); without one, nothing is tuned.
+    tuner: Option<PathBuf>,
 }
 
 /// A loaded unit: its sessions, and what it takes of the device's memory (as far as is known, see
@@ -256,12 +261,21 @@ impl Engine {
             memory: Memory::new(probe),
             initializers: Cache::new(4),
             tensorrt: Tracker::new(&cache_dir.join("tensorrt")),
+            coreml: Verdicts::new(&cache_dir),
+            tuner: None,
             cache_dir,
             selected: RwLock::new(Selection {
                 providers: default_providers(),
                 device_id: 0,
             }),
         })
+    }
+
+    /// Tune how CoreML runs each model by running `program` (this program) for trials; `None` never tunes.
+    #[must_use]
+    pub fn with_tuner(mut self, program: Option<PathBuf>) -> Self {
+        self.tuner = program;
+        self
     }
 
     /// Choose the providers and device for sessions built from now on. Returns whether the choice changed, in which
@@ -281,23 +295,114 @@ impl Engine {
         self.selected.read().providers.clone()
     }
 
-    /// The providers `unit`'s sessions are built with. Half precision models are told apart because CoreML runs those
-    /// as ML Programs on CPU+GPU.
-    fn providers(&self, unit: &Unit, level: Level) -> Vec<ep::ExecutionProviderDispatch> {
-        if unit.id.module().cpu_only() || self.cpu_only {
+    /// Whether `unit` runs on the CPU whatever accelerator is selected: everything does when the server was started
+    /// for the CPU, and some modules always do. (With CoreML, some model files do too, see [`Engine::coreml_setup`].)
+    fn on_cpu(&self, unit: &Unit) -> bool {
+        self.cpu_only || unit.id.module().cpu_only()
+    }
+
+    /// How CoreML runs the model file at `path` of `unit`: as the tuner found best, or else as it starts.
+    fn coreml_setup(&self, unit: &Unit, path: &Path) -> Setup {
+        self.coreml
+            .get(path)
+            .unwrap_or_else(|| coreml::default_setup(coreml::stem(path), unit.precision()))
+    }
+
+    /// Whether the file at `path` of `unit` runs on the CPU: the whole unit does, or CoreML leaves this file to it.
+    fn file_on_cpu(&self, unit: &Unit, path: &Path) -> bool {
+        self.on_cpu(unit) || (self.coreml_selected() && self.coreml_setup(unit, path) == Setup::Cpu)
+    }
+
+    fn coreml_selected(&self) -> bool {
+        self.selected
+            .read()
+            .providers
+            .contains(&ExecutionProvider::Coreml)
+    }
+
+    /// The providers the sessions of the file at `path` of `unit` are built with.
+    fn providers(
+        &self,
+        unit: &Unit,
+        path: &Path,
+        level: Level,
+    ) -> Vec<ep::ExecutionProviderDispatch> {
+        if self.file_on_cpu(unit, path) {
             return vec![ep::CPU::default().build()];
         }
+        let setup = self.coreml_setup(unit, path);
         let Selection {
             providers,
             device_id,
         } = &*self.selected.read();
-        crate::providers::build(
-            providers,
-            *device_id,
-            &self.cache_dir,
-            unit.precision(),
-            level,
-        )
+        crate::providers::build(providers, *device_id, &self.cache_dir, setup, level)
+    }
+
+    /// Whether `unit` has a model file the CoreML tuner has not tried yet (as it is now, on this macOS).
+    pub fn coreml_untuned(&self, unit: &Unit, dir: &Path) -> bool {
+        self.tuner.is_some()
+            && self.coreml_selected()
+            && !self.on_cpu(unit)
+            && unit.files.iter().any(|f| {
+                let path = dir.join(&f.source_path);
+                coreml::tunable(coreml::stem(&path))
+                    && path.is_file()
+                    && self.coreml.get(&path).is_none()
+            })
+    }
+
+    /// Blocking, and minutes for a large model: try the CoreML setups of every model file of `unit` the tuner has not
+    /// tried yet, in processes of their own, and keep the best (see [`coreml::choose`]). Returns whether any file now
+    /// runs differently, so that the unit has to be loaded again to get it. A file that cannot be tried keeps the
+    /// setup it starts with.
+    pub fn tune_coreml(&self, unit: &Unit, dir: &Path) -> bool {
+        let Some(program) = &self.tuner else {
+            return false;
+        };
+        // an open image size is the crop, or for a frame enhancer its tile
+        let size = unit
+            .size()
+            .ok()
+            .or_else(|| unit.tile().ok().map(|[tile, ..]| Size::new(tile, tile)));
+        let mut changed = false;
+        for file in &unit.files {
+            let path = dir.join(&file.source_path);
+            let stem = coreml::stem(&path);
+            if !coreml::tunable(stem) || self.coreml.get(&path).is_some() {
+                continue;
+            }
+            let before = self.coreml_setup(unit, &path);
+            let small =
+                std::fs::metadata(&path).is_ok_and(|m| m.len() <= coreml::NEURAL_ENGINE_LIMIT);
+            let setups: Vec<Setup> = Setup::ACCELERATED
+                .into_iter()
+                .filter(|s| small || !s.uses_neural_engine())
+                .collect();
+            let started = std::time::Instant::now();
+            let trials = match coreml::run_trials(program, &path, size, &self.cache_dir, &setups) {
+                Ok(trials) => trials,
+                Err(e) => {
+                    // it stays as it starts, and is not tried again until the file or macOS changes
+                    tracing::warn!(
+                        "{}: {stem} cannot be tried on CoreML ({e:#}); it stays {before}",
+                        unit.id
+                    );
+                    self.coreml.put(&path, before, Vec::new());
+                    continue;
+                }
+            };
+            let chosen = coreml::choose(&trials).unwrap_or(before);
+            let measured: Vec<String> = trials.iter().map(ToString::to_string).collect();
+            tracing::info!(
+                "{}: {stem} runs {chosen} on CoreML from now on, tried in {:.0} s: {}",
+                unit.id,
+                started.elapsed().as_secs_f64(),
+                measured.join(", ")
+            );
+            self.coreml.put(&path, chosen, trials);
+            changed |= chosen != before;
+        }
+        changed
     }
 
     fn device_id(&self) -> u32 {
@@ -306,7 +411,7 @@ impl Engine {
 
     /// Whether `unit` runs on TensorRT, which compiles every model before it can run it.
     pub fn tensorrt_in_use(&self, unit: &Unit) -> bool {
-        !(unit.id.module().cpu_only() || self.cpu_only)
+        !self.on_cpu(unit)
             && self
                 .selected
                 .read()
@@ -387,7 +492,14 @@ impl Engine {
         for file in &unit.files {
             let path = dir.join(&file.source_path);
             let mut sessions = Vec::with_capacity(built);
+            let test_coreml = self.coreml_selected() && !self.file_on_cpu(unit, &path);
+            // once the accelerator has failed this file, its other copies go straight to the CPU
+            let mut file_on_cpu = false;
             for copy in 0..built {
+                if file_on_cpu {
+                    sessions.push(self.build_on_cpu(&path)?);
+                    continue;
+                }
                 let mut session = match self.build_dropping(
                     unit,
                     &path,
@@ -419,16 +531,25 @@ impl Engine {
                             "{}: accelerated load failed ({first}); retrying on CPU",
                             path.display()
                         );
-                        accelerated = false;
-                        self.build(&path, vec![ep::CPU::default().build()])
-                            .map_err(|e| {
-                                anyhow::anyhow!(
-                                    "loading {}: {e} (accelerated attempt: {first})",
-                                    path.display()
-                                )
-                            })?
+                        (accelerated, file_on_cpu) = (false, true);
+                        self.build_on_cpu(&path)
+                            .with_context(|| format!("accelerated attempt: {first}"))?
                     }
                 };
+                if copy == 0
+                    && !file_on_cpu
+                    && test_coreml
+                    && let Err(e) = test_run(&mut session, unit)
+                {
+                    tracing::warn!(
+                        "{}: a test run on CoreML failed ({e:#}); running it on CPU",
+                        path.display()
+                    );
+                    (accelerated, file_on_cpu) = (false, true);
+                    session = self
+                        .build_on_cpu(&path)
+                        .with_context(|| format!("CoreML test run: {e:#}"))?;
+                }
                 if level.is_some() && accelerated {
                     warmable &= warm_up(&mut session, &unit.id);
                 }
@@ -490,13 +611,18 @@ impl Engine {
     /// there is one.
     fn build_dropping(&self, unit: &Unit, path: &Path, level: Level) -> Result<Session> {
         loop {
-            match self.build(path, self.providers(unit, level)) {
+            match self.build(path, self.providers(unit, path, level)) {
                 Err(e) if is_out_of_memory(&format!("{e:#}")) && self.drop_one(Some(&unit.id)) => {
                     tracing::warn!("{}: the device ran out of memory loading it", unit.id);
                 }
                 result => return result,
             }
         }
+    }
+
+    fn build_on_cpu(&self, path: &Path) -> Result<Session> {
+        self.build(path, vec![ep::CPU::default().build()])
+            .with_context(|| format!("loading {} on CPU", path.display()))
     }
 
     fn build(&self, path: &Path, providers: Vec<ep::ExecutionProviderDispatch>) -> Result<Session> {
@@ -583,7 +709,7 @@ impl Engine {
 
     /// Whether `unit` runs on an accelerator, so that it takes device memory.
     fn on_device(&self, unit: &Unit) -> bool {
-        !(unit.id.module().cpu_only() || self.cpu_only)
+        !self.on_cpu(unit)
             && self
                 .selected
                 .read()
@@ -704,42 +830,50 @@ impl Engine {
     }
 }
 
-/// Run `session` once on zeros when an input's size is not fixed, because TensorRT compiles such a model on its first
-/// inference, not when the session is created. The batch (a leading dynamic dimension) is 1, which is what the
-/// processors send. Returns whether the engine is now built: `false` for a model with another dynamic dimension (an
-/// image of any size, say) or an input that is not a float tensor, whose size is only known when it is used.
-fn warm_up(session: &mut Session, unit: &UnitId) -> bool {
-    let mut feeds: Vec<(String, SessionInputValue<'static>)> = Vec::new();
+/// An input of zeros for every input of `session`, and whether any of its sizes is only known at run time. The batch (a
+/// leading dynamic dimension) is 1, which is what the processors send; with `image`, an open height and width of an
+/// image input (`[batch, channels, height, width]`) are that size. `None` for a model with another dynamic dimension
+/// or an input that is not a float tensor: what to feed it is only known when it is used.
+fn zero_feeds(
+    session: &Session,
+    image: Option<Size>,
+) -> Option<(Vec<(String, SessionInputValue<'static>)>, bool)> {
+    let mut feeds = Vec::new();
     let mut dynamic = false;
     for input in session.inputs() {
-        let Some(mut shape) = input.dtype().tensor_shape().map(|s| s.to_vec()) else {
-            return false;
-        };
+        let mut shape = input.dtype().tensor_shape()?.to_vec();
         dynamic |= shape.iter().any(|&d| d < 0);
         if let Some(batch) = shape.first_mut().filter(|d| **d < 0) {
             *batch = 1;
         }
+        if let (Some(size), [_, _, h, w]) = (image, shape.as_mut_slice()) {
+            for (d, known) in [(h, size.h), (w, size.w)] {
+                if *d < 0 {
+                    *d = i64::try_from(known).ok()?;
+                }
+            }
+        }
         if shape.iter().any(|&d| d < 0) {
-            return false;
+            return None;
         }
         let len = shape.iter().map(|&d| d as usize).product();
-        let value: SessionInputValue<'static> = match input.dtype().tensor_type() {
-            Some(TensorElementType::Float32) => {
-                match Tensor::from_array((shape, vec![0f32; len])) {
-                    Ok(t) => t.into(),
-                    Err(_) => return false,
-                }
-            }
-            Some(TensorElementType::Float64) => {
-                match Tensor::from_array((shape, vec![0f64; len])) {
-                    Ok(t) => t.into(),
-                    Err(_) => return false,
-                }
-            }
-            _ => return false,
+        let value: SessionInputValue<'static> = match input.dtype().tensor_type()? {
+            TensorElementType::Float32 => Tensor::from_array((shape, vec![0f32; len])).ok()?.into(),
+            TensorElementType::Float64 => Tensor::from_array((shape, vec![0f64; len])).ok()?.into(),
+            _ => return None,
         };
         feeds.push((input.name().to_string(), value));
     }
+    Some((feeds, dynamic))
+}
+
+/// Run `session` once on zeros when an input's size is not fixed, because TensorRT compiles such a model on its first
+/// inference, not when the session is created. Returns whether the engine is now built: `false` when there is nothing
+/// to feed it yet (see [`zero_feeds`]), whose engine is only built when it is used.
+fn warm_up(session: &mut Session, unit: &UnitId) -> bool {
+    let Some((feeds, dynamic)) = zero_feeds(session, None) else {
+        return false;
+    };
     if !dynamic {
         return true;
     }
@@ -750,6 +884,17 @@ fn warm_up(session: &mut Session, unit: &UnitId) -> bool {
             false
         }
     }
+}
+
+/// CoreML can build a session for a graph that it then cannot run (rmbg_2.0 on the GPU: the session loads, its first
+/// inference fails). Run `session` once on zeros, an image input at the model's own size, to find out before anything
+/// depends on it. A model with nothing to feed it yet (see [`zero_feeds`]) passes untested.
+fn test_run(session: &mut Session, unit: &Unit) -> Result<()> {
+    let Some((feeds, _)) = zero_feeds(session, unit.size().ok()) else {
+        return Ok(());
+    };
+    session.run(feeds)?;
+    Ok(())
 }
 
 /// ONNX Runtime allows one environment per process, so tests share one engine.

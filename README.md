@@ -88,8 +88,18 @@ Everything is configured by environment variables:
 | `FACEFUSION_EXAMPLES` | benchmark clips | `.assets/examples` |
 | `FACEFUSION_PROVIDERS` | `cpu` pins every model to the CPU provider, whatever the UI says | accelerator where available |
 
-On macOS the models run through CoreML (fp16 models as ML Programs on CPU+GPU, compiled models cached in `.caches`);
-elsewhere, and for any model an accelerator cannot compile, ONNX Runtime falls back to the CPU.
+On macOS the models run through CoreML, and how depends on the model: no one CoreML setup suits them all. The default
+NeuralNetwork format computes in half precision and gets some models badly wrong; as ML Programs most are exact and often
+much faster, but a few crash the process or come out wrong; the Neural Engine only pays for small models, and its
+compiler can take hours on a large one while no other model loads on it. So each model file starts with a setup known not
+to crash (`src/coreml.rs` lists the measured ones; an unmeasured one starts in the NeuralNetwork format on the CPU and
+GPU), and once it is loaded the server tries the others in a child process of its own, so that a crash costs only that
+process. It compares each one's outputs with the CPU's, keeps the fastest that matches, and puts it in use. It favours the
+Neural Engine for small models, which leaves the GPU to the large ones while a job runs on several threads. The choice is
+kept in `.caches/coreml/verdicts.json` per model file and macOS build, and the UI shows "optimising in the background"
+while models are being tried. The BiRefNet background removers (`rmbg_2.0`, `birefnet_*`) always run on the CPU.
+Elsewhere, for any model an accelerator cannot compile, and for one whose test run on zeros fails, ONNX Runtime falls
+back to the CPU.
 
 
 Execution providers
@@ -191,6 +201,7 @@ Layout
 | `models.json` | model registry: units, files, sizes and download URLs per provider (the UI's model lists are in `web/models.js`) |
 | `registry.rs`, `unit_id.rs`, `download.rs` | model units (`module:model` ids), provider URLs, crc32 validation against the `.hash` files |
 | `engine.rs`, `infer.rs` | ONNX Runtime sessions (CoreML + CPU on macOS) |
+| `coreml.rs` | how CoreML runs each model file, and the background tuner that tries the setups in child processes |
 | `readiness.rs`, `jobs.rs`, `uploads.rs` | background readiness, the FIFO run queue, client-id uploads |
 | `imgops.rs` | affine / warp / resize / blur with OpenCV semantics; `Img` (RGB) and `Mask` are `Image<const C>` |
 | `faces.rs`, `masks.rs`, `swapper.rs`, `pipeline.rs` | detection, landmarks, recognition, masks, swap, per-frame pipeline and the image workflow |

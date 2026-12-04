@@ -33,7 +33,10 @@ impl Workspace {
     pub fn new(config: &Config) -> Result<Self> {
         Ok(Self {
             registry: Arc::new(Registry::load(config.models_dir.clone())?),
-            engine: Arc::new(Engine::new(config.cache_dir.clone(), config.cpu_only)?),
+            engine: Arc::new(
+                Engine::new(config.cache_dir.clone(), config.cpu_only)?
+                    .with_tuner(config.tuner.clone()),
+            ),
             outputs: config.outputs_dir(),
             verdicts: Cache::new(256),
             voices: Cache::new(4),

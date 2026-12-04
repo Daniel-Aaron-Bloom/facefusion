@@ -75,7 +75,8 @@ pub struct UnitStatus {
     pub id: UnitId,
     pub label: String,
     pub phase: Phase,
-    /// Ready, and a faster TensorRT engine is being compiled in the background; it replaces the one in use when done.
+    /// Ready, and a faster TensorRT engine is being compiled, or CoreML setups are being tried, in the background; what
+    /// comes out of it replaces the sessions in use when done.
     pub tuning: bool,
 }
 
@@ -122,6 +123,8 @@ struct State {
     /// The TensorRT builds the background worker has tried this run, with or without success: they are not retried.
     /// (A model that cannot be built ahead of time is in here too.)
     settled: BTreeSet<(UnitId, Level)>,
+    /// The models the CoreML tuner has had this run (see [`Engine::tune_coreml`]); it does not try one twice.
+    coreml_settled: BTreeSet<UnitId>,
 }
 
 impl Default for State {
@@ -132,6 +135,7 @@ impl Default for State {
             copies: MAX_COPIES,
             generation: 0,
             settled: BTreeSet::new(),
+            coreml_settled: BTreeSet::new(),
         }
     }
 }
@@ -323,9 +327,7 @@ impl Readiness {
                 };
                 if current {
                     self.update(&id, |s| s.phase = Phase::Ready);
-                    if level.is_some() {
-                        self.poke_tuner();
-                    }
+                    self.poke_tuner();
                 } else {
                     // the providers changed while this model was loading: load it again with the new ones
                     self.update(&id, |s| s.phase = Phase::Idle);
@@ -348,18 +350,20 @@ impl Readiness {
         self.tune_wake.notify_one();
     }
 
-    /// Builds the TensorRT engines nobody is waiting for, one at a time, whenever no load needs the GPU. See
-    /// [`tensorrt::pick_job`] for the order.
+    /// Builds the TensorRT engines nobody is waiting for, one at a time, whenever no load needs the GPU (see
+    /// [`tensorrt::pick_job`] for the order); with CoreML, tries the setups of the models that are loaded.
     async fn tune_loop(self: Arc<Self>) {
         loop {
             let worked = {
                 let _build = self.build_lock.lock().await;
-                match self.next_job() {
-                    Some(job) => {
-                        self.tune(job).await;
-                        true
-                    }
-                    None => false,
+                if let Some(job) = self.next_job() {
+                    self.tune(job).await;
+                    true
+                } else if let Some(id) = self.next_coreml_job() {
+                    self.tune_coreml(id).await;
+                    true
+                } else {
+                    false
                 }
             };
             if !worked {
@@ -418,6 +422,73 @@ impl Readiness {
             },
             |id, level| settled.contains(&(id.clone(), level)),
         )
+    }
+
+    /// A loaded model with a file the CoreML tuner has not tried, what the settings need first.
+    fn next_coreml_job(&self) -> Option<UnitId> {
+        let dir = &self.registry.models_dir;
+        let state = self.state.lock();
+        let mut candidates: Vec<&UnitId> = state
+            .units
+            .values()
+            .filter(|s| s.phase == Phase::Ready && !state.coreml_settled.contains(&s.id))
+            .map(|s| &s.id)
+            .collect();
+        candidates.sort_by_key(|id| !state.required.contains(*id));
+        candidates
+            .into_iter()
+            .find(|id| {
+                self.registry
+                    .unit(id)
+                    .is_some_and(|unit| self.engine.coreml_untuned(unit, dir))
+            })
+            .cloned()
+    }
+
+    /// Try the CoreML setups of `id`'s model files; when one now runs differently, load the model again and put the new
+    /// sessions in use, unless it was freed or the providers changed meanwhile.
+    async fn tune_coreml(self: &Arc<Self>, id: UnitId) {
+        let Some(unit) = self.registry.unit(&id).cloned() else {
+            return;
+        };
+        let (generation, copies) = {
+            let mut state = self.state.lock();
+            state.coreml_settled.insert(id.clone());
+            (state.generation, state.copies)
+        };
+        self.update(&id, |s| s.tuning = true);
+        let engine = self.engine.clone();
+        let dir = self.registry.models_dir.clone();
+        let rebuilt = tokio::task::spawn_blocking({
+            let unit = unit.clone();
+            move || {
+                if !engine.tune_coreml(&unit, &dir) {
+                    return Ok(None);
+                }
+                engine.build_unit(&unit, &dir, copies, None).map(Some)
+            }
+        })
+        .await;
+        match rebuilt {
+            Ok(Ok(Some(loaded))) => {
+                let state = self.state.lock();
+                let unchanged = state.generation == generation
+                    && state
+                        .units
+                        .get(&id)
+                        .is_some_and(|s| s.phase == Phase::Ready);
+                if unchanged {
+                    self.engine.install_unit(&unit, loaded);
+                    tracing::info!("{id}: now running on the CoreML setups the tuner chose");
+                }
+            }
+            Ok(Ok(None)) => {}
+            Ok(Err(e)) => {
+                tracing::warn!("{id}: loading it with the tuned CoreML setups failed: {e:#}");
+            }
+            Err(e) => tracing::warn!("{id}: tuning it for CoreML stopped: {e}"),
+        }
+        self.update(&id, |s| s.tuning = false);
     }
 
     /// Build one engine. For a model in use the result replaces its sessions, unless it was freed or its providers
@@ -519,6 +590,7 @@ impl Readiness {
             let mut state = self.state.lock();
             state.generation += 1;
             state.settled.clear();
+            state.coreml_settled.clear();
             for status in state.units.values_mut() {
                 if status.phase.is_usable() {
                     status.phase = Phase::Idle;

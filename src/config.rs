@@ -23,6 +23,9 @@ pub struct Config {
     pub examples_dir: PathBuf,
     /// Pin every model to the CPU provider (debugging, exact comparisons).
     pub cpu_only: bool,
+    /// This program, run again to try CoreML setups in a process of its own (see `coreml::run_trials`). `None` (the
+    /// tests) runs every model with the setup it starts with.
+    pub tuner: Option<PathBuf>,
 }
 
 impl Config {
@@ -36,6 +39,7 @@ impl Config {
             jobs_dir: root.join(".jobs"),
             examples_dir: root.join(".assets/examples"),
             cpu_only: false,
+            tuner: None,
         }
     }
 

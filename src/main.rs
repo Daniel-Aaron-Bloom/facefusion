@@ -30,12 +30,18 @@ fn main() -> anyhow::Result<ExitCode> {
             print!("{HELP}");
             return Ok(ExitCode::SUCCESS);
         }
+        // a CoreML trial the server runs in a process of its own, see `coreml::run_trials`
+        Some(arg) if arg == facefusion::COREML_TRIAL_ARG => {
+            let args: Vec<String> = std::env::args().skip(2).collect();
+            return Ok(ExitCode::from(facefusion::coreml_trial_main(&args)));
+        }
         Some(other) => {
             eprintln!("unknown argument `{other}`\n\n{HELP}");
             return Ok(ExitCode::from(2));
         }
     }
-    let config = Config::from_env()?;
+    let mut config = Config::from_env()?;
+    config.tuner = std::env::current_exe().ok();
     // ONNX Runtime's MIGraphX provider caches compiled models in the directory this variable names. Environment
     // variables must be set before other threads exist, hence before the async runtime starts.
     #[cfg(feature = "migraphx")]
